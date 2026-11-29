@@ -2,11 +2,15 @@
 
 # SlödWorld II music player
 
-Plays SlödWorld II's music, with no game. Every song is composed as it plays, and no song comes twice.
+The endless music from [SlödWorld II](https://github.com/jim-collier/slodworld2-game), with no game. A string orchestra or a set of soft synth pads composes each song as it plays, and no song ever comes twice.
 
-Downloads for each platform are on the [releases](https://github.com/jim-collier/slodworld2-music-player/releases) page. The source code isn't public.
+The player isn't out yet. Its first release will be a desktop program for Linux and Windows, and iOS and Android apps are planned after that. It will:
 
-Nothing is here yet. The first downloads come with the player's first release.
+- Play songs one after another, with the usual media controls and the keyboard's media keys.
+
+- Show each song's sections and chords as it plays, and save one you like as an audio or MIDI file.
+
+Downloads will be on the [releases page](https://github.com/jim-collier/slodworld2-music-player/releases). The source code isn't public.
 
 ## Copyright and license
 
