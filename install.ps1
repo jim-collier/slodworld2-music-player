@@ -30,6 +30,8 @@
 ##	                 version rather than by date.
 ##	  - 20261202 JC: On Windows, also installs the console launcher as <exe>.com
 ##	                 when the release has one.
+##	  - 20261208 JC: desktopMimeTypes, so the Linux launcher opens the files
+##	                 a file manager hands it.
 
 ##	Copyright (C) 2026 Jim Collier
 ##	Licensed under The MIT License (MIT). Full text at:
@@ -75,6 +77,9 @@ $desktopGenericName = 'Music Player'
 $desktopIcon      = 'multimedia-audio-player'
 $desktopCategories = 'AudioVideo;Audio;Player;'
 $desktopKeywords  = 'music;player;orchestra;generative;'
+## MIME types the program opens, so a file manager offers it for them, and the
+## launcher passes it the files. Empty for none.
+$desktopMimeTypes = 'audio/aac;audio/x-aac;audio/x-aiff;audio/aiff;audio/flac;audio/x-flac;audio/mp4;audio/x-m4a;audio/mpeg;audio/mp3;audio/ogg;audio/x-vorbis+ogg;audio/vnd.wave;audio/wav;audio/x-wav;audio/midi;audio/x-midi;'
 
 ##	========================  End per-project settings  ==========================
 
@@ -654,13 +659,19 @@ function fMain {
 		if ($appDir) {
 			try {
 				New-Item -ItemType Directory -Force -Path $appDir | Out-Null
-				@(
+				$entry = @(
 					'[Desktop Entry]', 'Type=Application', "Name=$appName",
 					"GenericName=$desktopGenericName", "Comment=$appComment",
-					('Exec="' + (fDesktopExec $destFile) + '"'),
+					('Exec="' + (fDesktopExec $destFile) + '"' + $(if ($desktopMimeTypes) { ' %F' } else { '' })),
 					"Icon=$desktopIcon", 'Terminal=false', "Categories=$desktopCategories",
 					"Keywords=$desktopKeywords", 'StartupNotify=true'
-				) | Set-Content -LiteralPath (Join-Path $appDir "$exeName.desktop")
+				)
+				if ($desktopMimeTypes) { $entry += "MimeType=$desktopMimeTypes" }
+				$entry | Set-Content -LiteralPath (Join-Path $appDir "$exeName.desktop")
+				## File managers find a launcher's types through this folder's cache.
+				if ($desktopMimeTypes -and (Get-Command update-desktop-database -ErrorAction SilentlyContinue)) {
+					& update-desktop-database -q $appDir 2>$null
+				}
 			} catch {
 				Write-Host "Note: The desktop launcher couldn't be written to $appDir, but $appName itself was installed."
 			}

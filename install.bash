@@ -22,6 +22,8 @@
 ##	  - 20261031 JC: Removes only its own temp folders.
 ##	  - 20261130 JC: Brought over for the music player. Picks the release by
 ##	                 version rather than by date.
+##	  - 20261208 JC: desktopMimeTypes, so the Linux launcher opens the files
+##	                 a file manager hands it.
 
 ##	Copyright © 2026 Jim Collier [ID: 2უNაɘ«҂թȹɤξπ๙¿ձϖ]
 ##	Licensed under The MIT License (MIT). Full text at:
@@ -54,6 +56,9 @@ desktopIcon="multimedia-audio-player"
 desktopIconFile=""
 desktopCategories="AudioVideo;Audio;Player;"
 desktopKeywords="music;player;orchestra;generative;"
+## MIME types the program opens, so a file manager offers it for them, and the
+## launcher passes it the files. Empty for none.
+desktopMimeTypes="audio/aac;audio/x-aac;audio/x-aiff;audio/aiff;audio/flac;audio/x-flac;audio/mp4;audio/x-m4a;audio/mpeg;audio/mp3;audio/ogg;audio/x-vorbis+ogg;audio/vnd.wave;audio/wav;audio/x-wav;audio/midi;audio/x-midi;"
 
 ##	••••••••••••••••••••••••  End per-project settings  ••••••••••••••••••••••••••
 
@@ -574,16 +579,22 @@ function fMain() {
 			echo "Name=${appName}"
 			echo "GenericName=${desktopGenericName}"
 			echo "Comment=${appComment}"
-			echo "Exec=\"$(fDesktopExec "${destFile}")\""
+			if [ -n "${desktopMimeTypes}" ]; then echo "Exec=\"$(fDesktopExec "${destFile}")\" %F"
+			else echo "Exec=\"$(fDesktopExec "${destFile}")\""; fi
 			echo "Icon=${desktopIcon}"
 			echo "Terminal=false"
 			echo "Categories=${desktopCategories}"
 			echo "Keywords=${desktopKeywords}"
 			echo "StartupNotify=true"
+			[ -z "${desktopMimeTypes}" ] || echo "MimeType=${desktopMimeTypes}"
 		} > "${tmpDir}/${exeName}.desktop"
 		if ${sudoCmd} mkdir -p "${appDir}" 2>/dev/null \
 			&& ${sudoCmd} cp "${tmpDir}/${exeName}.desktop" "${appDir}/${exeName}.desktop" 2>/dev/null; then
 			${sudoCmd} chmod 0644 "${appDir}/${exeName}.desktop"
+			## File managers find a launcher's types through this folder's cache.
+			if [ -n "${desktopMimeTypes}" ] && command -v update-desktop-database >/dev/null 2>&1; then
+				${sudoCmd} update-desktop-database -q "${appDir}" 2>/dev/null || true
+			fi
 		else
 			echo "Note: The desktop launcher couldn't be written to ${appDir}, but the program itself was installed."
 		fi
