@@ -8,6 +8,8 @@ This is the music from [SlödWorld II](https://github.com/jim-collier/slodworld2
 
 Every violin, viola, cello, and bass in the orchestra is physically modeled in high fidelity. The string, the bow, and the wooden body are worked out from their physics as the song plays, rather than played back from recordings. Each player's instrument is built a little differently from the rest, and each player has their own vibrato and bowing, like the players in a real section. The soft synth pads are made the way an analog synth makes them, from slowly drifting saw waves through a gentle filter.
 
+Most music today is in 12-TET, the piano's tuning, where every semitone is the same size. Songs here can also be in 10 historical tuning systems from before 12-TET took over. They include the pure fifths of medieval music, the quarter-comma meantone of the Renaissance, the well temperaments of the Baroque, and a scale from Aristoxenus in ancient Greece. Other songs are in 4 post-12-TET microtonal tunings, which split the octave into 22, 41, 53, or 72 equal steps to get closer to pure intervals. Even in 12-TET, each chord is eased toward pure ratios where that sounds sweeter. The song info shows the tuning of the song that's playing.
+
 The program is available for Linux, Windows, macOS - and iOS and Android apps are coming soon. The player:
 
 - Plays one song after another, with the usual media controls and the media keys on a keyboard.
