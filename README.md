@@ -6,6 +6,8 @@
 
 This is the music from [SlödWorld II](https://github.com/jim-collier/slodworld2-game), but without the game, and presented in a music player. Each song is composed while it plays, for a string orchestra or for soft synth pads, and a song is never played twice.
 
+Every violin, viola, cello, and bass in the orchestra is physically modeled in high fidelity. The string, the bow, and the wooden body are worked out from their physics as the song plays, rather than played back from recordings. Each player's instrument is built a little differently from the rest, and each player has their own vibrato and bowing, like the players in a real section. The soft synth pads are made the way an analog synth makes them, from slowly drifting saw waves through a gentle filter.
+
 The program is available for Linux, Windows, macOS - and iOS and Android apps are coming soon. The player:
 
 - Plays one song after another, with the usual media controls and the media keys on a keyboard.
@@ -17,6 +19,40 @@ The program is available for Linux, Windows, macOS - and iOS and Android apps ar
 Downloads: [releases page](https://github.com/jim-collier/slodworld2-music-player/releases).
 
 The source code isn't public. The prerelease executables are freely downloadable, but the final stable builds will only be available on the various app stores.
+
+## Installation
+
+### Packages and installers
+
+Each [release](https://github.com/jim-collier/slodworld2-music-player/releases) has a .deb and an .rpm package for Linux, a setup .exe for Windows, and a .dmg and a .zip for macOS. The Linux and Windows files come in x86_64 and ARM64 versions, and the Mac files run on both Intel and Apple silicon. The bare program is there too, if you'd rather not install anything. The checksums for all of the files are in `SHA256SUMS`.
+
+The player checks for new versions on its own. A copy from the install script or the Mac app installs a new version when a song ends. A .deb, .rpm, or setup .exe install tells you when one is out instead. The Updates tab in the settings turns this off, or has it ask first.
+
+### Install scripts
+
+The install script downloads the newest release, checks its sha256 checksum, and installs it. Until the first full release is out, it takes the newest pre-release. By default it installs under your home folder, so it doesn't need root. The script shows what it's going to do, and then it waits for you to confirm before it changes anything. If you already have the newest version, it doesn't do anything. Run it with `--help`, or `-Help` in PowerShell, to see the options.
+
+Linux and macOS:
+
+~~~bash
+bash <(curl -fsSL https://raw.githubusercontent.com/jim-collier/slodworld2-music-player/main/install.bash)
+~~~
+
+Windows, in PowerShell:
+
+~~~powershell
+& ([scriptblock]::Create((irm 'https://raw.githubusercontent.com/jim-collier/slodworld2-music-player/main/install.ps1')))
+~~~
+
+On a Mac, the .dmg is the usual way to install. The script puts the bare program in `~/.local/bin/`, with no launcher.
+
+Install locations:
+
+| OS      | Default, no root needed                            | Launcher                                | With `--target system`                    | Launcher
+| :---    | :---                                               | :---                                    | :---                                      | :---
+| Linux   | `~/.local/bin/`                                    | `~/.local/share/applications/`          | `/usr/local/bin/`                         | `/usr/local/share/applications/`
+| macOS   | `~/.local/bin/`                                    | None                                    | `/usr/local/bin/`                         | None
+| Windows | `%LOCALAPPDATA%\Programs\SlodWorld2 Music Player\` | Start Menu, and the install dir on PATH | `%ProgramFiles%\SlodWorld2 Music Player\` | Start Menu, for all users
 
 ## Copyright and license
 
