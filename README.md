@@ -6,6 +6,8 @@
 
 This is the music from [SlödWorld II](https://github.com/jim-collier/slodworld2-game), but without the game, and presented in a music player. Each song is composed while it plays, for a string orchestra or for soft synth pads, and a song is never played twice.
 
+Every violin, viola, cello, and bass in the orchestra is physically modeled in high fidelity. The string, the bow, and the wooden body are worked out from their physics as the song plays, rather than played back from recordings. Each player's instrument is built a little differently from the rest, and each player has their own vibrato and bowing, like the players in a real section. The soft synth pads are made the way an analog synth makes them, from slowly drifting saw waves through a gentle filter.
+
 The program is available for Linux, Windows, macOS - and iOS and Android apps are coming soon. The player:
 
 - Plays one song after another, with the usual media controls and the media keys on a keyboard.
