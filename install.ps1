@@ -32,6 +32,8 @@
 ##	                 when the release has one.
 ##	  - 20261208 JC: desktopMimeTypes, so the Linux launcher opens the files
 ##	                 a file manager hands it.
+##	  - 20261215 JC: No console launcher. On Windows, removes the <exe>.com
+##	                 an earlier version installed.
 
 ##	Copyright (C) 2026 Jim Collier
 ##	Licensed under The MIT License (MIT). Full text at:
@@ -50,7 +52,7 @@ param(
 
 ##	===================  Per-project settings - edit only these  ==================
 
-$installerVersion = '1.3.0'
+$installerVersion = '1.4.0'
 $ownerRepo        = 'jim-collier/slodworld2-music-player'
 $appName          = 'SlodWorld2 Music Player'
 $exeName          = 'slodworld2-music-player'
@@ -62,19 +64,16 @@ $appComment       = 'Plays the music from SlodWorld II, composed while it plays'
 $assetPattern     = '{exe}-{version}-{os}-{arch}{ext}'
 ## One checksums file lists every asset in the release, so there's no substitution here.
 $sumsPattern      = 'SHA256SUMS'
-##	Windows: 1 also installs the console launcher, the asset with {ext} ".com",
-##	beside the exe as <exe>.com. cmd and PowerShell find a .com first and wait
-##	for it, which they don't do for a windowed exe. A release that has none
-##	installs without it. 0 when the exe is a console program itself.
-$consoleLauncher  = 1
-
 ##	Windows Start Menu shortcut, and Linux freedesktop launcher. 0 for a non-GUI
 ##	program (the binary is still installed and still put on PATH).
 $menuEntry        = 1
 $desktopGenericName = 'Music Player'
-## Windows reads the shortcut icon from the exe's own resource, so this only
-## matters on Linux and macOS.
+## Windows reads the shortcut icon from the exe's own resource, so these only
+## matter on Linux. desktopIconFile names artwork in the repo, fetched from its
+## main beside the launcher. A failed fetch leaves the stock name, since an icon
+## is never worth failing an install over. Empty to skip.
 $desktopIcon      = 'multimedia-audio-player'
+$desktopIconFile  = 'assets/logo.png'
 $desktopCategories = 'AudioVideo;Audio;Player;'
 $desktopKeywords  = 'music;player;orchestra;generative;'
 ## MIME types the program opens, so a file manager offers it for them, and the
@@ -471,11 +470,6 @@ function fMain {
 	##	Work out the asset name for this platform
 	$asset = $assetPattern -replace '\{exe\}', $exeName -replace '\{version\}', $version `
 		-replace '\{os\}', $osToken -replace '\{arch\}', $archToken -replace '\{ext\}', $exeExt
-	$launcher = ''
-	if ($onWindows -and $consoleLauncher -eq 1) {
-		$launcher = $assetPattern -replace '\{exe\}', $exeName -replace '\{version\}', $version `
-			-replace '\{os\}', $osToken -replace '\{arch\}', $archToken -replace '\{ext\}', '.com'
-	}
 	$sums = $sumsPattern -replace '\{exe\}', $exeName -replace '\{version\}', $version
 
 	##	Pull the checksums first. The file is small, it lists the platforms this
@@ -502,7 +496,6 @@ function fMain {
 		fVerifySignature -Dir $tmpDir -Sums $sums -Tag $tag
 
 		$wantSha = $null
-		$launcherSha = $null
 		$published = @()
 		foreach ($line in (Get-Content -LiteralPath $sumsPath)) {
 			$parts = $line -split '\s+', 2
@@ -510,7 +503,6 @@ function fMain {
 			$name = $parts[1].Trim().TrimStart('*')
 			$published += $name
 			if ($name -eq $asset) { $wantSha = $parts[0].ToLower() }
-			if ($launcher -and $name -eq $launcher) { $launcherSha = $parts[0].ToLower() }
 		}
 		if (-not $wantSha) {
 			fFail "release $tag has no build for $osToken-$archToken" (@(
@@ -522,7 +514,8 @@ function fMain {
 		##	Destination
 		$menuDir = ''
 		$appDir = ''
-		$launcherFile = ''
+		$iconDir = ''
+		$staleCom = ''
 		if ($onWindows) {
 			if ($Target -eq 'user') {
 				$destDir = Join-Path $env:LOCALAPPDATA "Programs\$appName"
@@ -541,11 +534,13 @@ function fMain {
 				$pathScope = 'Machine'
 			}
 			$destFile = Join-Path $destDir "$exeName.exe"
-			$launcherFile = Join-Path $destDir "$exeName.com"
+			##	Versions up to 1.0.0-beta.1 put a console launcher here, which cmd and PowerShell would still run in place of the exe.
+			$staleCom = Join-Path $destDir "$exeName.com"
 		} else {
 			if ($Target -eq 'user') {
 				$destDir = Join-Path $HOME '.local/bin'
 				$appDir = Join-Path $HOME '.local/share/applications'
+				$iconDir = Join-Path $HOME '.local/share/pixmaps'
 			} else {
 				if ((& id -u) -ne '0') {
 					fFail 'a system-wide install needs root' @(
@@ -554,10 +549,13 @@ function fMain {
 				}
 				$destDir = '/usr/local/bin'
 				$appDir = '/usr/local/share/applications'
+				$iconDir = '/usr/local/share/pixmaps'
 			}
 			$destFile = Join-Path $destDir $exeName
 		}
 		if ($menuEntry -ne 1 -or $onMac) { $menuDir = ''; $appDir = '' }
+		$iconFile = ''
+		if ($appDir -and $desktopIconFile) { $iconFile = Join-Path $iconDir "$exeName.png" }
 
 		##	If it's already current, say so and stop, with no prompt or download.
 		##	A file that can't be read, because a running copy has it locked,
@@ -568,16 +566,9 @@ function fMain {
 			try { $installedSha = (Get-FileHash -Algorithm SHA256 -LiteralPath $destFile).Hash.ToLower() }
 			catch { $installedSha = '' }
 		}
-		##	The launcher counts too, so an install from before it gets it.
-		$launcherCurrent = $true
-		if ($launcherSha) {
-			$launcherCurrent = $false
-			if (Test-Path -LiteralPath $launcherFile) {
-				try { $launcherCurrent = (Get-FileHash -Algorithm SHA256 -LiteralPath $launcherFile).Hash.ToLower() -eq $launcherSha }
-				catch { $launcherCurrent = $false }
-			}
-		}
-		if ($installedSha -eq $wantSha -and $launcherCurrent) {
+		##	An old launcher left beside it means it isn't current yet.
+		if ($staleCom -and -not (Test-Path -LiteralPath $staleCom)) { $staleCom = '' }
+		if ($installedSha -eq $wantSha -and -not $staleCom) {
 			Write-Host ''
 			Write-Host "Already up to date: $destFile is $tag, so there's nothing to do."
 			Write-Host ''
@@ -592,9 +583,10 @@ function fMain {
 		Write-Host "  Download: $dlBase/$tag/$asset"
 		Write-Host "  Verify:   sha256 against $sums"
 		Write-Host "  Install:  $destFile"
-		if ($launcherSha) { Write-Host "  Console:  $launcherFile, so cmd and PowerShell wait for it" }
+		if ($staleCom) { Write-Host "  Remove:   $staleCom, from an earlier version" }
 		if ($menuDir) { Write-Host "  Shortcut: $menuDir\$appName.lnk" }
 		if ($appDir)  { Write-Host "  Launcher: $appDir/$exeName.desktop" }
+		if ($iconFile) { Write-Host "  Icon:     $iconFile" }
 		if ($onWindows) { Write-Host "  PATH:     $destDir added to the $pathScope PATH" }
 		Write-Host ''
 		if (-not $Yes) {
@@ -625,8 +617,6 @@ function fMain {
 
 		##	Download + verify
 		$assetPath = fFetchVerified -Name $asset -Sha $wantSha
-		$launcherPath = ''
-		if ($launcherSha) { $launcherPath = fFetchVerified -Name $launcher -Sha $launcherSha }
 
 		##	Install
 		Write-Host ''
@@ -635,9 +625,9 @@ function fMain {
 		catch { fFileError $_ "couldn't create $destDir" $destDir }
 		try { Copy-Item -LiteralPath $assetPath -Destination $destFile -Force }
 		catch { fFileError $_ "couldn't write $destFile" $destFile }
-		if ($launcherPath) {
-			try { Copy-Item -LiteralPath $launcherPath -Destination $launcherFile -Force }
-			catch { fFileError $_ "couldn't write $launcherFile" $launcherFile }
+		if ($staleCom) {
+			try { Remove-Item -LiteralPath $staleCom -Force }
+			catch { Write-Host "Note: $staleCom couldn't be removed, but $appName itself was installed. The error was: $(fInnerMessage $_)" }
 		}
 		if (-not $onWindows) { & chmod 0755 $destFile }
 
@@ -655,7 +645,19 @@ function fMain {
 			}
 		}
 
-		##	Freedesktop launcher (Linux)
+		##	Freedesktop launcher (Linux). The icon goes first, so the entry can name the file it got.
+		if ($iconFile) {
+			try {
+				$iconTmp = Join-Path $tmpDir "$exeName.png"
+				Invoke-WebRequest -Uri "$rawBase/$desktopIconFile" -OutFile $iconTmp @webArgs
+				New-Item -ItemType Directory -Force -Path $iconDir | Out-Null
+				Copy-Item -LiteralPath $iconTmp -Destination $iconFile -Force
+				& chmod 0644 $iconFile
+				$desktopIcon = $iconFile
+			} catch {
+				Write-Host 'Note: The icon couldn''t be installed, so the launcher uses a stock one.'
+			}
+		}
 		if ($appDir) {
 			try {
 				New-Item -ItemType Directory -Force -Path $appDir | Out-Null

@@ -53,7 +53,7 @@ desktopGenericName="Music Player"
 ## install beside the launcher instead. A failed fetch falls back to the stock
 ## name, since an icon is never worth failing an install over. Empty to skip.
 desktopIcon="multimedia-audio-player"
-desktopIconFile=""
+desktopIconFile="assets/logo.png"
 desktopCategories="AudioVideo;Audio;Player;"
 desktopKeywords="music;player;orchestra;generative;"
 ## MIME types the program opens, so a file manager offers it for them, and the
