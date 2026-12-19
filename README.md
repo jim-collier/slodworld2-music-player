@@ -2,6 +2,7 @@
 <!-- markdownlint-disable MD010 -- No hard tabs -->
 <!-- markdownlint-disable MD041 -- First line in a file should be a top-level heading -->
 
+<!-- TOC ignore:true -->
 # SlödWorld II music player
 
 This is the music from [SlödWorld II](https://github.com/jim-collier/slodworld2-game), but without the game, and presented in a music player. Each song is composed while it plays, for a string orchestra or for soft synth pads, and a song is never played twice.
@@ -25,6 +26,18 @@ The program is available for Linux, Windows, macOS - and iOS and Android apps ar
 Downloads: [releases page](https://github.com/jim-collier/slodworld2-music-player/releases).
 
 The source code isn't public. The prerelease executables are freely downloadable, but the final stable builds will only be available on the various app stores.
+
+<!-- TOC ignore:true -->
+## Table of contents
+
+<!-- TOC -->
+
+- [Installation](#installation)
+	- [Packages and installers](#packages-and-installers)
+	- [Install scripts](#install-scripts)
+- [Copyright and license](#copyright-and-license)
+
+<!-- /TOC -->
 
 ## Installation
 
