@@ -116,7 +116,7 @@ The source code isn't public, so nobody outside the project is able to audit it.
 	- `strings` lists the readable text in the file, such as web addresses and file paths. Sysinternals has a version for Windows.
 	- `readelf -d` on Linux, `otool -L` on macOS, and `dumpbin /imports` on Windows list the libraries the program loads. Look for suspicious libraries that the Rust Standard Library doesn't need.
 
-- Decompile the program. You have unrestricted permission to do so, with no license violation involved.
+- Decompile the program. The [license](license.md) explicitly allows this, for the purpose of analyzing privacy and security issues.
 	- Decompilers such as Ghidra, IDA, and Binary Ninja disassemble the program and turn it into C-like code.
 	- The release builds are optimized and have their function names stripped, so the output is hard to read.
 	- Name and type recovery matches the program's functions against known library code, and applies the known names. IDA uses FLIRT signatures, and Ghidra has Function ID. A database built from a library's exact version names that library's code, which leaves the program's own code to read.
