@@ -114,14 +114,19 @@ The source code isn't public, so nobody outside the project is able to audit it.
 	- `strings` lists the readable text in the file, such as web addresses and file paths. Sysinternals has a version for Windows.
 	- `readelf -d` on Linux, `otool -L` on macOS, and `dumpbin /imports` on Windows list the libraries the program loads. Look for suspicious libraries that the Rust Standard Library doesn't need.
 
-- Decompile the program. (You have unrestricted permission to do so - no license violations involved):
-	- Try popular decompilers such as Ghidra, IDA, and Binary Ninja disassemble and decompile it.
-	- As with most programs, the release builds are optimized, and so have their function names stripped. This makes the output is hard to read.
+- Decompile the program. You have unrestricted permission to do so, with no license violation involved.
+	- Decompilers such as Ghidra, IDA, and Binary Ninja disassemble the program and turn it into C-like code.
+	- The release builds are optimized and have their function names stripped, so the output is hard to read.
 	- Name and type recovery matches the program's functions against known library code, and applies the known names. IDA uses FLIRT signatures, and Ghidra has Function ID. A database built from a library's exact version names that library's code, which leaves the program's own code to read.
 	- Machine-learning renamers guess names and types for variables from how the code uses them. Gepetto for IDA and GhidraMCP for Ghidra connect a decompiler to an LLM. They can guess wrong with full confidence, so treat the names as hints.
-	- Formatters, such as `clang-format`, fix the layout of the exported code. They can't restore names or types.
-	- Going through the output even from machine-learning reformatters would take a specialist a long time. LLMs can help a great deal in identifying suspicious code.
-	- These tools - especially with AI help - can identify problem areas, and confidently suggest there are no serious concerns - but even the best AI probably can't *prove*, with a guarantee, there are zero concerns.
+	- Formatters, such as `clang-format`, fix the layout of the exported code, but they can't restore names or types.
+	- Even with these helpers, going through all of the output takes a specialist a long time. An LLM can help a great deal by pointing out code that looks suspicious.
+
+- Know what these checks can't show.
+	- The tools above can find problem areas, and with an LLM's help they can say a program looks fine. They can't prove that it's safe.
+	- No algorithm can look at every possible program and decide whether it does something harmful. That is [Rice's theorem](https://en.wikipedia.org/wiki/Rice%27s_theorem), and the [halting problem](https://en.wikipedia.org/wiki/Halting_problem), which asks whether a program ever stops, is its best-known case. The limit applies to any tool, however good, including an LLM.
+	- A tool can still prove a narrow fact about one program, such as that it never calls a certain function.
+	- "Harmful" also has no formal definition to prove against. An LLM's confidence isn't calibrated either, so it can be wrong with no sign of it.
 
 ### Specific recommendations
 
