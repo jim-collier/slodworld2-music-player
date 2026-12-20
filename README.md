@@ -35,6 +35,7 @@ The source code isn't public. The prerelease executables are freely downloadable
 - [Installation](#installation)
 	- [Packages and installers](#packages-and-installers)
 	- [Install scripts](#install-scripts)
+- [Checking a download](#checking-a-download)
 - [Copyright and license](#copyright-and-license)
 
 <!-- /TOC -->
@@ -72,6 +73,41 @@ Install locations:
 | Linux   | `~/.local/bin/`                                    | `~/.local/share/applications/`          | `/usr/local/bin/`                         | `/usr/local/share/applications/`
 | macOS   | `~/.local/bin/`                                    | None                                    | `/usr/local/bin/`                         | None
 | Windows | `%LOCALAPPDATA%\Programs\SlodWorld2 Music Player\` | Start Menu, and the install dir on PATH | `%ProgramFiles%\SlodWorld2 Music Player\` | Start Menu, for all users
+
+## Checking a download
+
+- The source code isn't public, so nobody outside the project can audit it. These checks are for anybody who wants to look at a download before running it.
+
+- Check the file against its checksum.
+	- Each release has a `SHA256SUMS` file with a hash for every download. Compare the hash of a file to its line there.
+		- Linux: `sha256sum --ignore-missing -c SHA256SUMS`
+		- macOS: `shasum -a 256 <file>`
+		- Windows, in PowerShell: `Get-FileHash .\<file> -Algorithm SHA256`
+	- A match shows the download is intact. Someone who took over the account could publish matching checksums, so it doesn't show who made the file.
+
+- Scan it for known malware.
+	- Upload the file to [VirusTotal](https://www.virustotal.com/), or look up its hash there.
+	- A clean result means the scanners don't know the file as malware. It says nothing about code they haven't seen.
+
+- Read what an install does.
+	- The install scripts are plain text, so read one before running it.
+	- `dpkg -c <file>` lists the files a .deb installs, and `dpkg-deb -e <file> <folder>` extracts its install scripts.
+	- `rpm -qlp <file>` lists the files an .rpm installs, and `rpm -qp --scripts <file>` shows its install scripts.
+
+- Watch it run.
+	- A virtual machine keeps a first run away from the rest of the system.
+	- With checking for updates on, the player runs the system's `curl` to connect to GitHub. Any other connection is a reason to ask.
+	- With checking off in the Updates tab, the player shouldn't need the network at all.
+	- Linux: `unshare -rn <program>` runs it with no network, and `strace -f -e trace=network,execve <program>` lists the connections it makes and the programs it starts.
+	- macOS: `lsof -i -P` while it's running, or Little Snitch, shows its connections.
+	- Windows: Process Monitor and TCPView, from Microsoft Sysinternals, show the files, programs, and connections of a process.
+
+- Analyze the program file.
+	- These tools read the program without running it, and they take some knowledge of reverse engineering.
+	- `strings` lists the readable text in the file, such as web addresses and file paths. Sysinternals has a version for Windows.
+	- `readelf -d` on Linux, `otool -L` on macOS, and `dumpbin /imports` on Windows list the libraries the program loads.
+	- Ghidra, IDA, and Binary Ninja disassemble and decompile it. The release builds are optimized and have their function names stripped, so the output is hard to read. Going through all of it would take a specialist a long time.
+	- These can show a problem, but they can't prove there isn't one.
 
 ## Copyright and license
 
