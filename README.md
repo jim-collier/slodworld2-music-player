@@ -81,7 +81,9 @@ Install locations:
 
 ## Validating privacy and security
 
-The source code isn't public, so nobody outside the project is able to audit it. These checks are recommended for anybody who wants to inspect what the code does, before installing it. (You can and should also ask your own LLM what can be done to validate - or to actually do it.)
+The source code isn't public, so nobody outside the project is able to audit it. So the checks below are recommended for anybody who wants to inspect what the code actually does, before installing it.
+
+(You can and should also ask your own LLM what can be done to validate the program - or to actually do it, and/or if these recommendations below are safe, reasonable, and complete.)
 
 ### General ideas
 
@@ -122,22 +124,22 @@ The source code isn't public, so nobody outside the project is able to audit it.
 	- Formatters, such as `clang-format`, fix the layout of the exported code, but they can't restore names or types.
 	- Even with these helpers, going through all of the output takes a specialist a long time. An LLM can help a great deal by pointing out code that looks suspicious.
 
-- Know what these checks can't show.
-	- The tools above can find problem areas, and with an LLM's help they can say a program looks fine. They can't prove that it's safe.
-	- No algorithm can look at every possible program and decide whether it does something harmful. That is [Rice's theorem](https://en.wikipedia.org/wiki/Rice%27s_theorem), and the [halting problem](https://en.wikipedia.org/wiki/Halting_problem), which asks whether a program ever stops, is its best-known case. The limit applies to any tool, however good, including an LLM.
+- Be aware of what such tools and scans can't prove:
+	- These tools can find problem areas, and with an LLM's help they can say with reasonable confidence that a program looks fine. But as a theorum, no program can *prove*, in a generalized way, that another program is safe.
+	- No algorithm can look at every possible program and decide whether it does something harmful. That is [Rice's theorem](https://en.wikipedia.org/wiki/Rice%27s_theorem), and the [halting problem](https://en.wikipedia.org/wiki/Halting_problem), which asks whether a program ever stops, is its best-known case. And the limit applies to any tool, however good, including an LLM.
 	- A tool can still prove a narrow fact about one program, such as that it never calls a certain function.
 	- "Harmful" also has no formal definition to prove against. An LLM's confidence isn't calibrated either, so it can be wrong with no sign of it.
 
 ### Specific recommendations
 
-Each step names 1 tool.
+Each step below names one arguably "best-in-class" free tool (from the zoo of options above), to make it simpler. Find your own substitution as desired.
 
 | Step                        | Windows                                         | macOS                                   | Linux
 | :-------------------------- | :---------------------------------------------- | :-------------------------------------- | :------------------------------------------
 | Check the download          | `Get-FileHash .\<file> -Algorithm SHA256`       | `shasum -a 256 <file>`                  | `sha256sum --ignore-missing -c SHA256SUMS`
 | Scan for malware            | VirusTotal                                      | VirusTotal                              | VirusTotal
 | Run it away from the system | Windows Sandbox, in Pro and Enterprise editions | UTM                                     | virt-manager
-| Watch connections           | TCPView                                         | LuLu                                    | `strace -f -e trace=network <program>`
+| Watch network connections           | TCPView                                         | LuLu                                    | `strace -f -e trace=network <program>`
 | Watch files and programs    | Process Monitor                                 | `sudo fs_usage -w -f filesys <program>` | `strace -f -e trace=file,process <program>`
 | List readable text          | Sysinternals `strings64 <file>`                 | `strings <file>`                        | `strings <file>`
 | List the libraries it loads | `dumpbin /imports <file>`                       | `otool -L <file>`                       | `readelf -d <file>`
