@@ -41,4 +41,4 @@ A change to this policy is posted here, with a new date at the top. Past version
 
 ## Contact
 
-Questions go on the [issues page](https://github.com/jim-collier/slodworld2-music-player/issues).
+Send questions to [privacy-slodworld2mp@yottacore.com](mailto:privacy-slodworld2mp@yottacore.com), or post them on the [issues page](https://github.com/jim-collier/slodworld2-music-player/issues).
