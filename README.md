@@ -18,7 +18,7 @@ This is the music from [SlödWorld II](https://github.com/jim-collier/slodworld2
 	- [Packages and installers](#packages-and-installers)
 	- [Install scripts](#install-scripts)
 - [Privacy policy](#privacy-policy)
-- [Privacy and security audit](#privacy-and-security-audit)
+- [Code audit for privacy and security](#code-audit-for-privacy-and-security)
 - [Copyright and license](#copyright-and-license)
 
 <!-- /TOC -->
@@ -81,11 +81,11 @@ Install locations:
 
 ## Privacy policy
 
-The player doesn't collect, send, or share any information about you. The [privacy policy](privacy.md) says what it keeps on your device, and when it goes online.
+The player doesn't collect, send, or share any information about you. The [privacy policy](privacy.md) says what it keeps on your device (your own settings and files), and when and why it goes online (to check for updates if explicitly enabled).
 
-## Privacy and security audit
+## Code audit for privacy and security
 
-The source code isn't public, but that doesn't mean you can't do your own decompilation and audit for privacy and/or security risks. The closed-source license for this project explicitly allows decompilation for the purpose of such audits. [security-audit.md](security-audit.md) lists the steps and checks that anyone can run on the program before trusting it.
+The source code isn't public, but that doesn't mean you can't perform your own decompilation and audit for privacy and/or security risks. The closed-source [license](license.md) for this project explicitly allows decompilation for the purpose of such audits. [security-audit.md](security-audit.md) lists the steps and checks that anyone can run on the program before trusting it.
 
 ## Copyright and license
 
