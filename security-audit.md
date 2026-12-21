@@ -6,9 +6,9 @@
 <!-- TOC ignore:true -->
 # Privacy and security audit
 
-The source code isn't public, so nobody outside the project is able to audit it. So the checks below are recommended for anybody who wants to inspect what the code actually does, before installing it.
+Since the source code isn't public, nobody outside the project is able to audit it. But the steps below are recommended for anybody who would like to inspect what the code actually does - and/or decompile the binary into human-readable pseudocode - before trusting it.
 
-(You can and should also ask your own LLM what can be done to validate the program - or to actually do it, and/or if these recommendations below are safe, reasonable, and complete.)
+(You can and should also ask your own trusted LLM what can be done to validate the program - and to actually do it; and/or if these recommendations below are safe, reasonable, and comprehensive.)
 
 <!-- TOC ignore:true -->
 ## Table of contents
