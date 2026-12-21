@@ -125,9 +125,9 @@ The source code isn't public, so nobody outside the project is able to audit it.
 	- Formatters, such as [clang-format](https://clang.llvm.org/docs/ClangFormat.html), fix the layout of the exported code, but they can't restore names or types.
 	- Even with these helpers, going through all of the output takes a specialist a long time. An LLM can help a great deal by pointing out code that looks suspicious.
 
-- Be aware of what such tools and scans can't prove:
-	- These tools can find problem areas, and with an LLM's help they can say with reasonable confidence that a program looks fine. But as a theorem, no program can *prove*, in a generalized way, that another program is safe.
-	- No algorithm can look at every possible program and decide whether it does something harmful. That is [Rice's theorem](https://en.wikipedia.org/wiki/Rice%27s_theorem), and the [halting problem](https://en.wikipedia.org/wiki/Halting_problem), which asks whether a program ever stops, is its best-known case. And the limit applies to any tool, however good, including an LLM.
+- Understand what such tools and scans can't prove:
+	- These tools can find problem areas, and with an LLM's help they can say with reasonable confidence that a program looks fine. But as a theorem, no program can conclusively *prove*, in a generalized way, that another program is completely free of potentially harmful code.
+		- This is [Rice's theorem](https://en.wikipedia.org/wiki/Rice%27s_theorem), and the [halting problem](https://en.wikipedia.org/wiki/Halting_problem), which asks whether a program ever stops, is its best-known case. And the limit applies to any tool, however good, including an LLM.
 	- A tool can still prove a narrow fact about one program, such as that it never calls a certain function.
 	- "Harmful" also has no formal definition to prove against. An LLM's confidence isn't calibrated either, so it can be wrong with no sign of it.
 
@@ -148,7 +148,7 @@ Each step below names one arguably "best-in-class" free tool (from the zoo of op
 	<tr><td>Recover names and types</td><td colspan="3" align="center">Ghidra <a href="https://github.com/NationalSecurityAgency/ghidra/tree/master/Ghidra/Features/FunctionID">Function ID</a></td></tr>
 	<tr><td>Rename with an LLM</td><td colspan="3" align="center"><a href="https://github.com/LaurieWired/GhidraMCP">GhidraMCP</a></td></tr>
 	<tr><td>Format the exported code</td><td colspan="3" align="center"><a href="https://clang.llvm.org/docs/ClangFormat.html">clang-format</a> <code>-i &lt;file&gt;</code></td></tr>
-	<tr><td>Check the code with an LLM</td><td colspan="3">"This is C-like code decompiled from a desktop music player written in Rust. Review it for privacy and security concerns. List every network connection, file read or write, program it starts, and use of system information such as the user name, host name, or hardware IDs. For each one, name the function, say what it does, and say whether a music player needs it. Also point out code that looks obfuscated, encrypted, or out of place."</td></tr>
+	<tr><td>Check the formatted output with an LLM</td><td colspan="3">"This is C-like code from Ghidra, decompiled from a desktop music player written in Rust. Review it for privacy and security concerns. List every network connection, file read or write, program it starts, and use of system information such as the user name, host name, or hardware IDs. For each one, name the function, say what it does, and say whether a music player needs it. Also point out code that looks obfuscated, encrypted, or out of place."</td></tr>
 </table>
 
 The 3 Ghidra steps are the same on every system, and they go in that order. After the last one, export the code from Ghidra and format it. Function ID needs a database built from the libraries the program uses, and an LLM can help set that up. Then give the formatted code to an LLM with the prompt in the last row. A large file may need to go in parts.
