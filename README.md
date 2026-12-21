@@ -80,7 +80,7 @@ Install locations:
 
 ## Privacy and security
 
-The source code isn't public. [audit.md](audit.md) lists the checks anyone can run on the program before installing it.
+The source code isn't public. [security-audit.md](security-audit.md) lists the checks anyone can run on the program before installing it.
 
 ## Copyright and license
 
