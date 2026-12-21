@@ -40,7 +40,7 @@ The source code isn't public, so nobody outside the project is able to audit it.
 
 - Watch it run.
 	- A virtual machine keeps a first run away from the rest of the system. There is zero "phone home" analytics, no system scanning (other than for realtime changes to audio output), etc.
-	- With checking for updates on (defaults to off), the player runs the system's `curl` to connect to `github.com`. Any other connection should be regarded with alarm.
+	- With checking for updates on (defaults to off), the player runs the system's `curl` to connect to `github.com`. On Linux and macOS it runs `wget` instead when there's no `curl`. A download is sent on from `github.com` to GitHub's file servers, under `githubusercontent.com`. Any other connection should be regarded with alarm.
 	- With checking off in the Updates tab, the player doesn't need a network connection at all.
 	- Linux: `unshare -rn <program>` runs it with no network, and `strace -f -e trace=network,execve <program>` lists the connections it makes and the programs it starts.
 	- macOS: `lsof -i -P` while it's running, or [Little Snitch](https://www.obdev.at/products/littlesnitch/), shows its connections.
