@@ -17,7 +17,8 @@ This is the music from [SlödWorld II](https://github.com/jim-collier/slodworld2
 - [Installation](#installation)
 	- [Packages and installers](#packages-and-installers)
 	- [Install scripts](#install-scripts)
-- [Privacy and security](#privacy-and-security)
+- [Privacy policy](#privacy-policy)
+- [Privacy and security audit](#privacy-and-security-audit)
 - [Copyright and license](#copyright-and-license)
 
 <!-- /TOC -->
@@ -78,9 +79,13 @@ Install locations:
 | macOS   | `~/.local/bin/`                                    | None                                    | `/usr/local/bin/`                         | None
 | Windows | `%LOCALAPPDATA%\Programs\SlodWorld2 Music Player\` | Start Menu, and the install dir on PATH | `%ProgramFiles%\SlodWorld2 Music Player\` | Start Menu, for all users
 
-## Privacy and security
+## Privacy policy
 
-The source code isn't public. [security-audit.md](security-audit.md) lists the checks anyone can run on the program before installing it.
+The player doesn't collect, send, or share any information about you. The [privacy policy](privacy.md) says what it keeps on your device, and when it goes online.
+
+## Privacy and security audit
+
+The source code isn't public, but that doesn't mean you can't do your own decompilation and audit for privacy and/or security risks. The closed-source license for this project explicitly allows decompilation for the purpose of such audits. [security-audit.md](security-audit.md) lists the steps and checks that anyone can run on the program before trusting it.
 
 ## Copyright and license
 
