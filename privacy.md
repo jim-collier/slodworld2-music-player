@@ -29,7 +29,7 @@ Your settings and themes are in the settings folder, in the files and folders wh
 
 ## When the player goes online
 
-The player goes online only to check for updates, and only if checking is turned on in the Updates tab. It's off by default.
+The player goes online only to check for updates, and only if checking is turned on in the Updates tab. (It's off by default. You can manually enable it in the application's Settings.)
 
 A check downloads the list of releases from GitHub, and then a new version if there is one. It sends nothing about you, your settings, or your music. GitHub sees what any website sees, such as your IP address and the time. [GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) covers what GitHub does with that. When you download the player from GitHub or an app store, that company's privacy policy applies.
 
