@@ -12,8 +12,7 @@
 ##	  irm https://raw.githubusercontent.com/jim-collier/slodworld2-music-player/main/install.ps1 | iex
 ##	  or, to pass options:
 ##	  & ([scriptblock]::Create((irm 'https://raw.githubusercontent.com/jim-collier/slodworld2-music-player/main/install.ps1'))) -Release dev
-##	- Options: -Release stable|dev, -Target user|system, -Yes, -Version, -Help.
-##	  The OS, the CPU architecture, and the asset name are all detected.
+##	- Options: -Release stable|dev, -Target user|system, -Uninstall, -RemoveSettings, -Yes, -Version, -Help. The OS, the CPU architecture, and the asset name are all detected.
 ##	- History:
 ##	  - 20260723 JC: Created.
 ##	  - 20260806 JC: Made project-agnostic; dropped -Arch for autodetection;
@@ -34,6 +33,7 @@
 ##	                 a file manager hands it.
 ##	  - 20261215 JC: No console launcher. On Windows, removes the <exe>.com
 ##	                 an earlier version installed.
+##	  - 20261222 JC: -Uninstall, which also removes the update folder, and the settings and themes on a yes.
 
 ##	Copyright (C) 2026 Jim Collier
 ##	Licensed under The MIT License (MIT). Full text at:
@@ -44,6 +44,8 @@
 param(
 	[ValidateSet('stable', 'dev')] [string]$Release = 'stable',
 	[ValidateSet('user', 'system')] [string]$Target = 'user',
+	[switch]$Uninstall,
+	[switch]$RemoveSettings,
 	[switch]$Yes,
 	[switch]$Help,
 	[switch]$Version
@@ -52,7 +54,7 @@ param(
 
 ##	===================  Per-project settings - edit only these  ==================
 
-$installerVersion = '1.4.0'
+$installerVersion = '1.5.0'
 $ownerRepo        = 'jim-collier/slodworld2-music-player'
 $appName          = 'SlodWorld2 Music Player'
 $exeName          = 'slodworld2-music-player'
@@ -79,6 +81,17 @@ $desktopKeywords  = 'music;player;orchestra;generative;'
 ## MIME types the program opens, so a file manager offers it for them, and the
 ## launcher passes it the files. Empty for none.
 $desktopMimeTypes = 'audio/aac;audio/x-aac;audio/x-aiff;audio/aiff;audio/flac;audio/x-flac;audio/mp4;audio/x-m4a;audio/mpeg;audio/mp3;audio/ogg;audio/x-vorbis+ogg;audio/vnd.wave;audio/wav;audio/x-wav;audio/midi;audio/x-midi;'
+
+##	What -Uninstall removes of the user's own files. The game shares the settings folder, so everything goes by name. These are regexes for whole names, and each folder in the settings folder has its own. They match what the program's own --remove-files takes, in core/src/leave.rs.
+$settingsDirVar   = 'SLODWORLD2_CONFIG_DIR'
+$settingsDirName  = 'slodworld'
+$updateDirName    = 'slodworld2-music-player'
+$updateFiles      = 'slodworld2-music-player[-_].*|update\.log(\.old)?'
+$settingsFiles    = 'player\.shcl(\.new|\.[0-9]+-[0-9]+\.new)?|player-update-check\.txt(\.[0-9]+-[0-9]+\.new)?|player-resume\.txt|player\.lock'
+$settingsFolders  = @(
+	@('player-open', '.*\.(part|open)'),
+	@('player-themes', '.*\.[Ss][Hh][Cc][Ll]')
+)
 
 ##	========================  End per-project settings  ==========================
 
@@ -217,7 +230,11 @@ function fHelp {
 	Write-Host '                        dev:              newest release, pre-releases included'
 	Write-Host '  -Target  user|system  user (default):   just for you, no elevation needed'
 	Write-Host '                        system:           for everyone (needs admin / root)'
-	Write-Host '  -Yes                  skip the confirmation prompt'
+	Write-Host '  -Uninstall            remove the program and its downloaded updates, and ask'
+	Write-Host '                        whether to remove your settings and themes too'
+	Write-Host '  -RemoveSettings       with -Uninstall: remove the settings without asking'
+	Write-Host '  -Yes                  skip the confirmation prompt. With -Uninstall, the settings'
+	Write-Host '                        are kept unless -RemoveSettings is there too'
 	Write-Host '  -Version              print this installer''s version and exit'
 	Write-Host '  -Help                 this text'
 	Write-Host ''
@@ -394,6 +411,238 @@ function fFetchVerified {
 	return $path
 }
 
+##	Where the program, its launcher or shortcut, and its icon go, for the install and the uninstall.
+function fPlaces {
+	$at = @{ destDir = ''; destFile = ''; menuDir = ''; appDir = ''; iconDir = ''; iconFile = ''; com = ''; pathScope = '' }
+	if ($onWindows) {
+		if ($Target -eq 'user') {
+			$at.destDir = Join-Path $env:LOCALAPPDATA "Programs\$appName"
+			$at.menuDir = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'
+			$at.pathScope = 'User'
+		} else {
+			$admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+			if (-not $admin) {
+				fFail 'a system-wide install needs an elevated PowerShell' @(
+					'Right-click PowerShell -> Run as administrator, and run this again,',
+					'or drop -Target system for the copy that''s just for you, which doesn''t need elevation.'
+				)
+			}
+			$at.destDir = Join-Path $env:ProgramFiles $appName
+			$at.menuDir = Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs'
+			$at.pathScope = 'Machine'
+		}
+		$at.destFile = Join-Path $at.destDir "$exeName.exe"
+		##	Versions up to 1.0.0-beta.1 put a console launcher here, which cmd and PowerShell would still run in place of the exe.
+		$at.com = Join-Path $at.destDir "$exeName.com"
+	} else {
+		if ($Target -eq 'user') {
+			$at.destDir = Join-Path $HOME '.local/bin'
+			$at.appDir = Join-Path $HOME '.local/share/applications'
+			$at.iconDir = Join-Path $HOME '.local/share/pixmaps'
+		} else {
+			if ((& id -u) -ne '0') {
+				fFail 'a system-wide install needs root' @(
+					'Re-run it under sudo, or drop -Target system for the copy under $HOME instead.'
+				)
+			}
+			$at.destDir = '/usr/local/bin'
+			$at.appDir = '/usr/local/share/applications'
+			$at.iconDir = '/usr/local/share/pixmaps'
+		}
+		$at.destFile = Join-Path $at.destDir $exeName
+	}
+	if ($menuEntry -ne 1 -or $onMac) { $at.menuDir = ''; $at.appDir = '' }
+	if ($at.appDir -and $desktopIconFile) { $at.iconFile = Join-Path $at.iconDir "$exeName.png" }
+	return $at
+}
+
+
+##	Uninstall. Nothing in it is recursive. Files go by name, a folder goes only when it's empty, and a link goes without what it points to.
+
+##	A link counts even when what it points to is gone, which Test-Path says isn't there.
+function fThere {
+	param([string]$Path)
+	try { $null = [System.IO.File]::GetAttributes($Path); return $true } catch { return $false }
+}
+
+function fIsLink {
+	param([string]$Path)
+	return [bool]([System.IO.File]::GetAttributes($Path) -band [System.IO.FileAttributes]::ReparsePoint)
+}
+
+function fIsFolder {
+	param([string]$Path)
+	return [bool]([System.IO.File]::GetAttributes($Path) -band [System.IO.FileAttributes]::Directory)
+}
+
+##	With no match, pgrep warns about a pattern this long. For -Target user, only this session's copies count. A program that's running can't be deleted on Windows, whoever runs it.
+function fRunning {
+	if (-not $onWindows) {
+		if (-not (Get-Command pgrep -ErrorAction SilentlyContinue)) { return $false }
+		$null = & pgrep -u (& id -u) ('^' + $exeName.Substring(0, [Math]::Min(15, $exeName.Length))) 2>$null
+		return ($LASTEXITCODE -eq 0)
+	}
+	$mine = [System.Diagnostics.Process]::GetCurrentProcess().SessionId
+	return (@(Get-Process -Name $exeName -ErrorAction SilentlyContinue | Where-Object { $Target -eq 'system' -or $_.SessionId -eq $mine }).Count -gt 0)
+}
+
+##	One file, one link, or one empty folder. $undone is fUninstall's list of what's left.
+function fRemove {
+	param([string]$Path)
+	if (-not (fThere $Path)) { return }
+	try {
+		if (fIsFolder $Path) { [System.IO.Directory]::Delete($Path) } else { [System.IO.File]::Delete($Path) }
+		Write-Host "Removed $Path"
+	} catch {
+		Write-Host "Error: couldn't remove ${Path}: $(fInnerMessage $_)" -ForegroundColor Red
+		[void]$undone.Add($Path)
+	}
+}
+
+##	The files in $Dir whose whole names match, and the names of the rest when $Say is set.
+function fRemoveMatching {
+	param([string]$Dir, [string]$Names, [bool]$Say)
+	foreach ($path in @([System.IO.Directory]::GetFileSystemEntries($Dir) | Sort-Object)) {
+		$ours = [System.IO.Path]::GetFileName($path) -cmatch "^($Names)\z"
+		if ($ours -and ((fIsLink $path) -or -not (fIsFolder $path))) { fRemove $path }
+		elseif ($Say) { Write-Host "Left $path, which isn't the player's" }
+	}
+}
+
+##	The same, then the folder if that empties it. A link in the folder's place goes on its own, with nothing behind it touched.
+function fRemoveNamed {
+	param([string]$Dir, [string]$Names)
+	if (-not (fThere $Dir)) { return }
+	if (fIsLink $Dir) { fRemove $Dir; return }
+	if (-not (fIsFolder $Dir)) { Write-Host "Left $Dir, which isn't a folder"; return }
+	fRemoveMatching $Dir $Names $true
+	if (@([System.IO.Directory]::GetFileSystemEntries($Dir)).Count) { Write-Host "Left $Dir, which isn't empty" }
+	else { fRemove $Dir }
+}
+
+##	The settings folder has something of the player's in it.
+function fHasSettings {
+	param([string]$Dir)
+	if (-not [System.IO.Directory]::Exists($Dir)) { return $false }
+	foreach ($path in [System.IO.Directory]::GetFileSystemEntries($Dir)) {
+		$name = [System.IO.Path]::GetFileName($path)
+		if ($name -cmatch "^($settingsFiles)\z" -or @($settingsFolders | Where-Object { $_[0] -eq $name }).Count) { return $true }
+	}
+	return $false
+}
+
+##	'' when there's no answer. "$(...)" is for the reason at the install's prompt.
+function fAsk {
+	param([string]$Question)
+	try { return "$(Read-Host "$Question [y/N]")".Trim().ToLowerInvariant() } catch { return '' }
+}
+
+function fUninstall {
+	if (-not $onWindows -and (& id -u) -eq '0' -and $env:SUDO_USER -and $env:SUDO_USER -ne 'root') {
+		$hints = @('Run it as yourself, so it finds your own settings.')
+		if ($Target -eq 'system') { $hints += 'For a system install, use install.bash --uninstall --target system, which asks for sudo itself.' }
+		fFail 'the uninstall can''t run under sudo' $hints
+	}
+
+	##	As the program finds them. An XDG folder that isn't a full path doesn't count.
+	if ($onWindows) { $configRoot = $env:APPDATA; $cacheRoot = $env:LOCALAPPDATA }
+	else {
+		if ("$HOME" -notlike '/*') { fFail 'HOME isn''t set to a full path, so nothing was removed' }
+		if ($onMac) { $configRoot = "$HOME/Library/Application Support"; $cacheRoot = "$HOME/Library/Caches" }
+		else {
+			$configRoot = "$HOME/.config"; $cacheRoot = "$HOME/.cache"
+			if ("$($env:XDG_CONFIG_HOME)" -like '/*') { $configRoot = $env:XDG_CONFIG_HOME }
+			if ("$($env:XDG_CACHE_HOME)" -like '/*') { $cacheRoot = $env:XDG_CACHE_HOME }
+		}
+	}
+	if (-not $configRoot -or -not $cacheRoot) { fFail 'APPDATA or LOCALAPPDATA isn''t set, so nothing was removed' }
+	$settingsDir = [Environment]::GetEnvironmentVariable($settingsDirVar)
+	if (-not $settingsDir) { $settingsDir = Join-Path $configRoot $settingsDirName }
+	$updateDir = Join-Path $cacheRoot $updateDirName
+	##	IsPathRooted takes \x and C:x on Windows, which hang on the current drive or folder.
+	$full = '^([A-Za-z]:[\\/]|\\\\)'
+	if ([System.IO.Path]::DirectorySeparatorChar -eq '/') { $full = '^/' }
+	foreach ($dir in $settingsDir, $updateDir) {
+		if ($dir -notmatch $full) { fFail "$dir isn't a full path, so nothing was removed" }
+	}
+
+	$at = fPlaces
+	$setup = ''
+	if ($onWindows) { $setup = Join-Path $at.destDir 'uninstall.exe' }
+	if ($setup -and (fThere $setup)) {
+		fFail "the copy in $($at.destDir) was put in by the setup program, so nothing was removed" @(
+			"Uninstall $appName in Windows' Settings, under Apps, then Installed apps."
+		)
+	}
+	if (fRunning) { fFail "$appName is running, so nothing was removed" @('Quit it, then run this again.') }
+
+	$files = @($at.destFile)
+	if ($onWindows) { $files += "$($at.destFile).old", $at.com, "$($at.com).old" }
+	if ($at.menuDir) { $files += Join-Path $at.menuDir "$appName.lnk" }
+	if ($at.appDir) { $files += Join-Path $at.appDir "$exeName.desktop" }
+	if ($at.iconFile) { $files += $at.iconFile }
+	$files = @($files | Where-Object { fThere $_ })
+	$hasSettings = fHasSettings $settingsDir
+	$onPath = $onWindows -and (fOnWindowsPath $at.destDir $at.pathScope)
+
+	Write-Host 'This removes:'
+	foreach ($path in $files) { Write-Host "  $path" }
+	if (fThere $updateDir) { Write-Host "  $updateDir" }
+	if ($onPath) { Write-Host "  $($at.destDir) from the $($at.pathScope) PATH" }
+	$nothing = -not $files.Count -and -not $onPath -and -not (fThere $updateDir)
+	if ($nothing) { Write-Host "  Nothing. $($at.destFile) and $updateDir aren't there." }
+	if ($hasSettings) {
+		if ($RemoveSettings) { Write-Host "  The settings and themes in $settingsDir" }
+		elseif ($Yes) { Write-Host "The settings and themes in $settingsDir are kept." }
+		else { Write-Host "It asks about the settings and themes in $settingsDir next." }
+	}
+	Write-Host ''
+
+	##	A copy from somewhere else, such as a .deb or a build, isn't this script's to remove.
+	$other = @(Get-Command $exeName -CommandType Application -ErrorAction SilentlyContinue)
+	if ($other.Count -and $other[0].Source -ne $at.destFile -and $files -notcontains $other[0].Source) {
+		Write-Host "Note: There's another copy at $($other[0].Source). This doesn't remove it. Use the package manager if it came from a package, or -Target if this script installed it."
+		Write-Host ''
+	}
+	if ($nothing -and -not $hasSettings) { Write-Host 'There''s nothing to do.'; Write-Host ''; return }
+
+	$dropSettings = [bool]$RemoveSettings
+	if (-not $Yes) {
+		$answer = fAsk 'Proceed?'
+		if ($answer -notin 'y', 'yes') {
+			if ($answer -eq '' -and [Console]::IsInputRedirected) {
+				fFail 'there is no terminal here to ask for confirmation' @('Re-run with -Yes to uninstall without being asked.')
+			}
+			Write-Host 'Canceled, and nothing was changed.'
+			Write-Host ''
+			return
+		}
+		if ($hasSettings -and -not $dropSettings) { $dropSettings = (fAsk 'Remove your settings and themes too?') -in 'y', 'yes' }
+		Write-Host ''
+	}
+
+	$undone = New-Object System.Collections.ArrayList
+	foreach ($path in $files) { fRemove $path }
+	if ($onPath) { fRemoveFromWindowsPath $at.destDir $at.pathScope }
+	if ($onWindows -and (fThere $at.destDir)) {
+		if ((fIsLink $at.destDir) -or @([System.IO.Directory]::GetFileSystemEntries($at.destDir)).Count) { Write-Host "Left $($at.destDir), which isn't empty" }
+		else { fRemove $at.destDir }
+	}
+	if ($at.appDir -and $desktopMimeTypes -and (Get-Command update-desktop-database -ErrorAction SilentlyContinue)) {
+		& update-desktop-database -q $at.appDir 2>$null
+	}
+	fRemoveNamed $updateDir $updateFiles
+	if ($hasSettings -and $dropSettings) {
+		foreach ($folder in $settingsFolders) { fRemoveNamed (Join-Path $settingsDir $folder[0]) $folder[1] }
+		fRemoveMatching $settingsDir $settingsFiles $false
+	} elseif ($hasSettings) { Write-Host "Kept the settings and themes in $settingsDir" }
+
+	Write-Host ''
+	if ($undone.Count) { fFail 'some of it couldn''t be removed' @('The lines above say what''s left.') }
+	Write-Host "Uninstalled $appName."
+	Write-Host ''
+}
+
 function fMain {
 
 	Write-Host ''
@@ -512,50 +761,9 @@ function fMain {
 		}
 
 		##	Destination
-		$menuDir = ''
-		$appDir = ''
-		$iconDir = ''
-		$staleCom = ''
-		if ($onWindows) {
-			if ($Target -eq 'user') {
-				$destDir = Join-Path $env:LOCALAPPDATA "Programs\$appName"
-				$menuDir = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'
-				$pathScope = 'User'
-			} else {
-				$admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-				if (-not $admin) {
-					fFail 'a system-wide install needs an elevated PowerShell' @(
-						'Right-click PowerShell -> Run as administrator, and run this again,',
-						'or drop -Target system to install just for you, which doesn''t need elevation.'
-					)
-				}
-				$destDir = Join-Path $env:ProgramFiles $appName
-				$menuDir = Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs'
-				$pathScope = 'Machine'
-			}
-			$destFile = Join-Path $destDir "$exeName.exe"
-			##	Versions up to 1.0.0-beta.1 put a console launcher here, which cmd and PowerShell would still run in place of the exe.
-			$staleCom = Join-Path $destDir "$exeName.com"
-		} else {
-			if ($Target -eq 'user') {
-				$destDir = Join-Path $HOME '.local/bin'
-				$appDir = Join-Path $HOME '.local/share/applications'
-				$iconDir = Join-Path $HOME '.local/share/pixmaps'
-			} else {
-				if ((& id -u) -ne '0') {
-					fFail 'a system-wide install needs root' @(
-						'Re-run it under sudo, or drop -Target system to install under $HOME instead.'
-					)
-				}
-				$destDir = '/usr/local/bin'
-				$appDir = '/usr/local/share/applications'
-				$iconDir = '/usr/local/share/pixmaps'
-			}
-			$destFile = Join-Path $destDir $exeName
-		}
-		if ($menuEntry -ne 1 -or $onMac) { $menuDir = ''; $appDir = '' }
-		$iconFile = ''
-		if ($appDir -and $desktopIconFile) { $iconFile = Join-Path $iconDir "$exeName.png" }
+		$at = fPlaces
+		$destDir = $at.destDir; $destFile = $at.destFile; $pathScope = $at.pathScope; $staleCom = $at.com
+		$menuDir = $at.menuDir; $appDir = $at.appDir; $iconDir = $at.iconDir; $iconFile = $at.iconFile
 
 		##	If it's already current, say so and stop, with no prompt or download.
 		##	A file that can't be read, because a running copy has it locked,
@@ -699,6 +907,39 @@ function fMain {
 	}
 }
 
+##	The persistent PATH's key, and the entries in it that are $Dir. Compared as written, since the install writes the whole path.
+function fPathKey {
+	param([string]$Scope, [bool]$Write)
+	if ($Scope -eq 'Machine') { return [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey('SYSTEM\CurrentControlSet\Control\Session Manager\Environment', $Write) }
+	return [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $Write)
+}
+
+function fOnWindowsPath {
+	param([string]$Dir, [string]$Scope)
+	$key = fPathKey $Scope $false
+	if (-not $key) { return $false }
+	try { return (([string]$key.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) -split ';') -contains $Dir) }
+	finally { $key.Close() }
+}
+
+##	The value keeps its type, for the reason at fAddToWindowsPath, and every other entry stays as it was.
+function fRemoveFromWindowsPath {
+	param([string]$Dir, [string]$Scope)
+	try {
+		$key = fPathKey $Scope $true
+		if (-not $key) { throw 'the key can''t be opened for writing' }
+		try {
+			$raw = [string]$key.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+			$key.SetValue('Path', (@($raw -split ';' | Where-Object { $_ -ne $Dir }) -join ';'), $key.GetValueKind('Path'))
+		} finally { $key.Close() }
+		Write-Host "Removed $Dir from the $Scope PATH"
+		fAnnounceEnvironment
+	} catch {
+		Write-Host "Error: couldn't take $Dir off the $Scope PATH: $(fInnerMessage $_)" -ForegroundColor Red
+		[void]$undone.Add("the $Scope PATH")
+	}
+}
+
 ##	Append to the persistent PATH through the registry rather than through
 ##	[Environment]::SetEnvironmentVariable, which rewrites a REG_EXPAND_SZ PATH as
 ##	a plain REG_SZ and breaks every %VAR% already in it. Reading and writing the
@@ -774,6 +1015,8 @@ $state = @{ failed = $false }
 	try {
 		if ($Help) { fHelp }
 		elseif ($Version) { Write-Host ''; Write-Host "$appName installer $installerVersion"; Write-Host '' }
+		elseif ($RemoveSettings -and -not $Uninstall) { fFail '-RemoveSettings only goes with -Uninstall' }
+		elseif ($Uninstall) { Write-Host ''; fUninstall }
 		else { fMain }
 	} catch [System.OperationCanceledException] {
 		##	A handled failure; fFail already printed what went wrong and why.

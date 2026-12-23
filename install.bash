@@ -9,8 +9,7 @@
 ##	- Reusable: everything project-specific is in the settings block below.
 ##	- Syntax:
 ##	  bash <(curl -fsSL https://raw.githubusercontent.com/jim-collier/slodworld2-music-player/main/install.bash) [options]
-##	- Options: --release stable|dev, --target user|system, --yes, --version, --help.
-##	  The OS, the CPU architecture, and the asset name are all detected.
+##	- Options: --release stable|dev, --target user|system, --uninstall, --remove-settings, --yes, --version, --help. The OS, the CPU architecture, and the asset name are all detected.
 ##	- Needs: bash >= 3.2 (the macOS system bash), curl or wget, and one of
 ##	  sha256sum / shasum / openssl.
 ##	- History:
@@ -24,6 +23,7 @@
 ##	                 version rather than by date.
 ##	  - 20261208 JC: desktopMimeTypes, so the Linux launcher opens the files
 ##	                 a file manager hands it.
+##	  - 20261222 JC: --uninstall, which also removes the update folder, and the settings and themes on a yes.
 
 ##	Copyright © 2026 Jim Collier [ID: 2უNაɘ«҂թȹɤξπ๙¿ձϖ]
 ##	Licensed under The MIT License (MIT). Full text at:
@@ -33,7 +33,7 @@
 
 ##	•••••••••••••••••••  Per-project settings - edit only these  ••••••••••••••••••
 
-installerVersion="1.2.0"
+installerVersion="1.3.0"
 ownerRepo="jim-collier/slodworld2-music-player"
 appName="SlodWorld2 Music Player"
 exeName="slodworld2-music-player"
@@ -59,6 +59,14 @@ desktopKeywords="music;player;orchestra;generative;"
 ## MIME types the program opens, so a file manager offers it for them, and the
 ## launcher passes it the files. Empty for none.
 desktopMimeTypes="audio/aac;audio/x-aac;audio/x-aiff;audio/aiff;audio/flac;audio/x-flac;audio/mp4;audio/x-m4a;audio/mpeg;audio/mp3;audio/ogg;audio/x-vorbis+ogg;audio/vnd.wave;audio/wav;audio/x-wav;audio/midi;audio/x-midi;"
+
+##	What --uninstall removes of the user's own files. The game shares the settings folder, so everything goes by name. These are extended regexes for whole names, and each folder in the settings folder is "name|regex". They match what the program's own --remove-files takes, in core/src/leave.rs.
+settingsDirVar="SLODWORLD2_CONFIG_DIR"
+settingsDirName="slodworld"
+updateDirName="slodworld2-music-player"
+updateFiles='slodworld2-music-player[-_].*|update\.log(\.old)?'
+settingsFiles='player\.shcl(\.new|\.[0-9]+-[0-9]+\.new)?|player-update-check\.txt(\.[0-9]+-[0-9]+\.new)?|player-resume\.txt|player\.lock'
+settingsFolders=('player-open|.*\.(part|open)' 'player-themes|.*\.[Ss][Hh][Cc][Ll]')
 
 ##	••••••••••••••••••••••••  End per-project settings  ••••••••••••••••••••••••••
 
@@ -96,7 +104,11 @@ Options:
                          dev:              newest release, pre-releases included
   --target  user|system  user (default):   \$HOME (no root needed)
                          system:           /usr/local (uses sudo)
-  --yes, -y              skip the confirmation prompt
+  --uninstall            remove the program and its downloaded updates, and ask
+                         whether to remove your settings and themes too
+  --remove-settings      with --uninstall: remove the settings without asking
+  --yes, -y              skip the confirmation prompt. With --uninstall, the
+                         settings are kept unless --remove-settings is there too
   --version              print this installer's version and exit
   --help, -h             this text
 
@@ -299,17 +311,14 @@ function fDesktopExec() {
 	printf '%s' "$1" | sed -e 's/[\\"`$]/\\&/g' -e 's/\\/\\\\/g' -e 's/%/%%/g'
 }
 
-##	Scratch space. Global on purpose, because the EXIT trap fires after fMain
-##	has returned, so a local would be out of scope by then. `set -u` turns that
-##	into a failed exit status on an install that went fine.
+##	Scratch space. Global on purpose, because the EXIT trap fires after fMain has returned, so a local would be out of scope by then. `set -u` turns that into a failed exit status on an install that went fine.
 tmpDir=""
 function fCleanup() {
 	fRemoveOwnTmp "${tmpDir}"
 	fRemoveOwnTmp "${authDir}"
 }
 
-##	Only a folder mktemp -d made for this run: right in the temp folder, a real
-##	directory and not a link put in its place, and ours. Anything else stays.
+##	Only a folder mktemp -d made for this run: right in the temp folder, a real directory and not a link put in its place, and ours. Anything else stays.
 function fRemoveOwnTmp() {
 	local dir="$1" tmpRoot="${TMPDIR:-/tmp}"
 	tmpRoot="${tmpRoot%/}"
@@ -318,10 +327,7 @@ function fRemoveOwnTmp() {
 	rm -rf -- "${dir}"
 }
 
-##	Returns 0 for yes, 1 for no, 2 when it couldn't ask.
-##	The terminal comes first because the `curl ... | bash` form leaves the script
-##	itself on stdin, and reading the answer from there would eat the script.
-##	The fallback to stdin keeps a piped `echo y | ...` working.
+##	Returns 0 for yes, 1 for no, 2 when it couldn't ask. The terminal comes first because the `curl ... | bash` form leaves the script itself on stdin, and reading the answer from there would eat the script. The fallback to stdin keeps a piped `echo y | ...` working.
 function fConfirm() {
 	local answer=""
 	printf "%s [y/N]: " "$1"
@@ -331,6 +337,170 @@ function fConfirm() {
 		read -r answer || { echo; return 2; }
 	fi
 	case "${answer}" in y|Y|yes|Yes|YES) return 0 ;; *) return 1 ;; esac
+}
+
+##	Where the program, its launcher, and its icon go. Reads fMain's target and osToken, and fills in the caller's destDir, destFile, appDir, iconDir, iconFile, and sudoCmd.
+function fPlaces() {
+	if [ "${target}" = "user" ]; then
+		destDir="${HOME}/.local/bin"
+		appDir="${HOME}/.local/share/applications"
+	else
+		destDir="/usr/local/bin"
+		appDir="/usr/local/share/applications"
+		if [ "$(id -u)" != "0" ]; then
+			command -v sudo >/dev/null 2>&1 \
+				|| fFail "a system install needs root, and sudo isn't installed" \
+					"Re-run as root, or use --target user for the copy under \$HOME instead."
+			sudoCmd="sudo"
+		fi
+	fi
+	[ "${osToken}" = "linux" ] && [ "${desktopEntry}" = "1" ] || appDir=""
+	destFile="${destDir}/${exeName}"
+	##	Artwork goes in the pixmaps dir beside the launcher, where the packaged builds put it too, so both installs look the same in a menu.
+	if [ -n "${appDir}" ] && [ -n "${iconUrl}" ]; then
+		if [ "${target}" = "user" ]; then iconDir="${HOME}/.local/share/pixmaps"
+		else iconDir="/usr/local/share/pixmaps"; fi
+		iconFile="${iconDir}/${exeName}.png"
+	fi
+}
+
+##	Uninstall
+
+function fThere() { [ -e "$1" ] || [ -L "$1" ]; }
+
+##	A copy of ours that's running. The names in the process list are cut at 15 characters. Without pgrep there's no telling, and it goes on.
+function fRunning() {
+	command -v pgrep >/dev/null 2>&1 || return 1
+	pgrep -u "$(id -u)" "^$(printf '%.15s' "${exeName}")" >/dev/null 2>&1
+}
+
+##	fRemove <path> [sudo] - one file, or a link but never what it points to.
+function fRemove() {
+	fThere "$1" || return 0
+	if ${2:-} rm -f -- "$1"; then echo "Removed ${1}"
+	else echo "Error: couldn't remove ${1}" >&2; removeFailed=1; fi
+}
+
+##	fRemoveNamed <folder> <regex> - the files in it whose whole names match, then the folder if that empties it. A link in the folder's place goes on its own, with nothing behind it touched. Nothing here is recursive.
+function fRemoveNamed() {
+	local dir="$1" names="^($2)\$"
+	fThere "${dir}" || return 0
+	if [ -L "${dir}" ]; then fRemove "${dir}"; return 0; fi
+	if [ ! -d "${dir}" ]; then echo "Left ${dir}, which isn't a folder"; return 0; fi
+	fRemoveMatching "${dir}" "${names}" 1
+	if rmdir -- "${dir}" 2>/dev/null; then echo "Removed ${dir}"
+	elif [ -n "$(ls -A "${dir}" 2>/dev/null)" ]; then echo "Left ${dir}, which isn't empty"
+	else echo "Error: couldn't remove ${dir}" >&2; removeFailed=1; fi
+}
+
+##	fRemoveMatching <folder> <regex> [1 to name what stays]
+function fRemoveMatching() {
+	local dir="$1" names="$2" file
+	for file in "${dir}"/* "${dir}"/.[!.]* "${dir}"/..?*; do
+		fThere "${file}" || continue
+		if [[ "${file##*/}" =~ ${names} ]] && { [ -L "${file}" ] || [ ! -d "${file}" ]; }; then fRemove "${file}"
+		elif [ -n "${3:-}" ]; then echo "Left ${file}, which isn't the player's"; fi
+	done
+}
+
+##	The settings folder has something of the player's in it.
+function fHasSettings() {
+	local file folder names="^(${settingsFiles})\$"
+	for file in "${settingsDir}"/*; do
+		if fThere "${file}" && [[ "${file##*/}" =~ ${names} ]]; then return 0; fi
+	done
+	for folder in "${settingsFolders[@]}"; do
+		if fThere "${settingsDir}/${folder%%|*}"; then return 0; fi
+	done
+	return 1
+}
+
+function fUninstall() {
+	##	Under sudo, HOME may be root's or the user's, so it could miss the settings or take the wrong ones.
+	if [ "$(id -u)" = "0" ] && [ -n "${SUDO_USER:-}" ] && [ "${SUDO_USER}" != "root" ]; then
+		fFail "the uninstall can't run under sudo" \
+			"Run it as yourself, so it finds your own settings." \
+			"With --target system it asks for sudo itself."
+	fi
+	case "${HOME:-}" in /*) ;; *) fFail "HOME isn't set to a full path, so nothing was removed" ;; esac
+
+	local destDir="" destFile="" appDir="" iconDir="" iconFile="" sudoCmd=""
+	fPlaces
+
+	##	As the program finds them. An XDG folder that isn't a full path doesn't count.
+	local settingsDir="${!settingsDirVar:-}" updateDir
+	if [ "${osToken}" = "macos" ]; then
+		[ -n "${settingsDir}" ] || settingsDir="${HOME}/Library/Application Support/${settingsDirName}"
+		updateDir="${HOME}/Library/Caches/${updateDirName}"
+	else
+		if [ -z "${settingsDir}" ]; then
+			case "${XDG_CONFIG_HOME:-}" in /*) settingsDir="${XDG_CONFIG_HOME}/${settingsDirName}" ;; *) settingsDir="${HOME}/.config/${settingsDirName}" ;; esac
+		fi
+		case "${XDG_CACHE_HOME:-}" in /*) updateDir="${XDG_CACHE_HOME}/${updateDirName}" ;; *) updateDir="${HOME}/.cache/${updateDirName}" ;; esac
+	fi
+	case "${settingsDir}" in /*) ;; *) fFail "${settingsDirVar} isn't a full path, so nothing was removed" "It's '${settingsDir}'." ;; esac
+
+	if fRunning; then
+		fFail "${appName} is running, so nothing was removed" "Quit it, then run this again."
+	fi
+
+	local file found=0 hasSettings=0 other=""
+	if fHasSettings; then hasSettings=1; fi
+	echo "This removes:"
+	for file in "${destFile}" ${appDir:+"${appDir}/${exeName}.desktop"} ${iconFile:+"${iconFile}"} "${updateDir}"; do
+		if fThere "${file}"; then echo "  ${file}"; found=1; fi
+	done
+	[ "${found}" = "1" ] || echo "  Nothing. ${destFile} and ${updateDir} aren't there."
+	if [ "${hasSettings}" = "1" ]; then
+		if [ "${removeSettings}" = "1" ]; then echo "  The settings and themes in ${settingsDir}"
+		elif [ "${assumeYes}" = "1" ]; then echo "The settings and themes in ${settingsDir} are kept."
+		else echo "It asks about the settings and themes in ${settingsDir} next."; fi
+	fi
+	[ -z "${sudoCmd}" ] || echo "The program, its launcher, and its icon are removed under sudo."
+	echo
+
+	##	A copy from somewhere else, such as a .deb or a build, isn't this script's to remove.
+	other="$(command -v "${exeName}" 2>/dev/null)" || other=""
+	case "${other}" in
+		"${destFile}"|"") ;;
+		*) echo "Note: There's another copy at ${other}. This doesn't remove it. Use the package manager if it came from a package, or --target if this script installed it."; echo ;;
+	esac
+	if [ "${found}${hasSettings}" = "00" ]; then echo "There's nothing to do."; echo; return 0; fi
+
+	local answered=0
+	if [ "${assumeYes}" != "1" ]; then
+		fConfirm "Proceed?" || answered=$?
+		if [ "${answered}" = "2" ]; then
+			fFail "there is no terminal here to ask for confirmation" \
+				"Re-run with --yes to uninstall without being asked."
+		fi
+		if [ "${answered}" != "0" ]; then echo "Canceled, and nothing was changed."; echo; return 0; fi
+		##	No answer is a no.
+		if [ "${hasSettings}" = "1" ] && [ "${removeSettings}" != "1" ] && fConfirm "Remove your settings and themes too?"; then removeSettings=1; fi
+		echo
+	fi
+
+	local removeFailed=0 folder
+	fRemove "${destFile}" "${sudoCmd}"
+	if [ -n "${appDir}" ] && fThere "${appDir}/${exeName}.desktop"; then
+		fRemove "${appDir}/${exeName}.desktop" "${sudoCmd}"
+		if [ -n "${desktopMimeTypes}" ] && command -v update-desktop-database >/dev/null 2>&1; then
+			${sudoCmd} update-desktop-database -q "${appDir}" 2>/dev/null || true
+		fi
+	fi
+	[ -z "${iconFile}" ] || fRemove "${iconFile}" "${sudoCmd}"
+	##	The user's own, so never under sudo.
+	fRemoveNamed "${updateDir}" "${updateFiles}"
+	if [ "${hasSettings}" = "1" ] && [ "${removeSettings}" = "1" ]; then
+		for folder in "${settingsFolders[@]}"; do fRemoveNamed "${settingsDir}/${folder%%|*}" "${folder#*|}"; done
+		fRemoveMatching "${settingsDir}" "^(${settingsFiles})\$"
+	elif [ "${hasSettings}" = "1" ]; then
+		echo "Kept the settings and themes in ${settingsDir}"
+	fi
+	echo
+	if [ "${removeFailed}" = "1" ]; then fFail "some of it couldn't be removed" "The lines above say what's left."; fi
+	echo "Uninstalled ${appName}."
+	echo
 }
 
 
@@ -360,12 +530,14 @@ function fMain() {
 	esac
 
 	##	Parse arguments
-	local release="stable" target="user" assumeYes=0
+	local release="stable" target="user" assumeYes=0 uninstall=0 removeSettings=0
 	while [ "$#" -gt 0 ]; do case "$1" in
 		--release)   [ "$#" -ge 2 ] || fFail "--release needs a value: stable or dev"; release="$2"; shift 2 ;;
 		--release=*) release="${1#*=}"; shift ;;
 		--target)    [ "$#" -ge 2 ] || fFail "--target needs a value: user or system"; target="$2"; shift 2 ;;
 		--target=*)  target="${1#*=}"; shift ;;
+		--uninstall) uninstall=1; shift ;;
+		--remove-settings) removeSettings=1; shift ;;
 		--yes|-y)    assumeYes=1; shift ;;
 		--version)   echo "${appName} installer ${installerVersion}"; echo; exit 0 ;;
 		-h|--help)   fHelp; exit 0 ;;
@@ -373,6 +545,9 @@ function fMain() {
 	esac; done
 	case "${release}" in stable|dev) : ;; *) fFail "--release must be stable or dev (got '${release}')" ;; esac
 	case "${target}" in user|system) : ;; *) fFail "--target must be user or system (got '${target}')" ;; esac
+
+	[ "${removeSettings}" = "0" ] || [ "${uninstall}" = "1" ] || fFail "--remove-settings only goes with --uninstall"
+	if [ "${uninstall}" = "1" ] && [ "${osToken}" != "windows" ]; then fUninstall; return 0; fi
 
 	[ -z "${osProblem}" ] || fFail "${osProblem}" \
 		"No ${appName} build is published for this platform." \
@@ -461,31 +636,8 @@ function fMain() {
 		exit 1
 	fi
 
-	##	Destination
-	local destDir destFile appDir="" sudoCmd=""
-	if [ "${target}" = "user" ]; then
-		destDir="${HOME}/.local/bin"
-		appDir="${HOME}/.local/share/applications"
-	else
-		destDir="/usr/local/bin"
-		appDir="/usr/local/share/applications"
-		if [ "$(id -u)" != "0" ]; then
-			command -v sudo >/dev/null 2>&1 \
-				|| fFail "a system install needs root, and sudo isn't installed" \
-					"Re-run as root, or use --target user to install under \$HOME instead."
-			sudoCmd="sudo"
-		fi
-	fi
-	[ "${osToken}" = "linux" ] && [ "${desktopEntry}" = "1" ] || appDir=""
-	destFile="${destDir}/${exeName}"
-	##	Artwork goes in the pixmaps dir beside the launcher, where the packaged
-	##	builds put it too, so both installs look the same in a menu.
-	local iconDir="" iconFile=""
-	if [ -n "${appDir}" ] && [ -n "${iconUrl}" ]; then
-		if [ "${target}" = "user" ]; then iconDir="${HOME}/.local/share/pixmaps"
-		else iconDir="/usr/local/share/pixmaps"; fi
-		iconFile="${iconDir}/${exeName}.png"
-	fi
+	local destDir="" destFile="" appDir="" iconDir="" iconFile="" sudoCmd=""
+	fPlaces
 
 	##	If it's already current, say so and stop, with no prompt or download.
 	if [ -f "${destFile}" ] && [ "$(fSha256 "${destFile}")" = "${wantSha}" ]; then
