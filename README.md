@@ -40,8 +40,6 @@ The program is available for Linux, Windows, macOS - and iOS and Android apps ar
 
 - Shows the song tradition (e.g. Western), Era, Tuning, and for each section - chords, key change method, etc. as it plays.
 
-- Allows saving a song you like as an audio file or a MIDI file.
-
 Downloads: [releases page](https://github.com/jim-collier/slodworld2-music-player/releases).
 
 The source code isn't public. The prerelease executables are freely downloadable, but the final stable builds will only be available on the various app stores.
@@ -52,7 +50,7 @@ The source code isn't public. The prerelease executables are freely downloadable
 
 Each [release](https://github.com/jim-collier/slodworld2-music-player/releases) has a .deb and an .rpm package for Linux, a setup .exe for Windows, and a .dmg and a .zip for macOS. The Linux and Windows files come in x86_64 and ARM64 versions, and the Mac files run on both Intel and Apple silicon. The bare program is there too, if you'd rather not install anything. The checksums for all of the files are in `SHA256SUMS`.
 
-The player checks for new versions on its own. A copy from the install script or the Mac app installs a new version when a song ends. A .deb, .rpm, or setup .exe install tells you when one is out instead. The Updates tab in the settings turns this off, or has it ask first.
+The player can check for new versions and install them. It's off by default, and you can turn it on in the Updates tab in the settings. A copy from the install script or the Mac app then installs a new version when a song ends, or asks first if you turn off "Install without asking". A .deb, .rpm, or setup .exe install always asks first, and your system may also want an admin's OK.
 
 ### Install scripts
 
