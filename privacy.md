@@ -3,7 +3,7 @@
 <!-- TOC ignore:true -->
 # Privacy policy
 
-Last updated: December 21, 2026
+Last updated: December 22, 2026
 
 The SlödWorld II music player doesn't collect, send, or share any information about anyone who uses it, children included. It has no accounts, ads, analytics, telemetry, or crash reports.
 
@@ -16,6 +16,8 @@ The player saves only these things, and only on your own device:
 - The themes, playlists, songs, and MIDI files that you choose to save.
 
 - While an update is in progress, the downloaded update and a log of its steps.
+
+- Small working files, such as the time of the last update check. When a file is opened while the player is already running, its path is written in the settings folder for a moment, so that the running player can open it.
 
 Your settings and themes are in the settings folder, in the files and folders whose names start with `player`. The SlödWorld II game shares that folder. Updates and their log are in the update folder.
 
@@ -33,7 +35,11 @@ A check downloads the list of releases from GitHub, and then a new version if th
 
 ## Uninstalling
 
-Uninstalling removes the program and its update folder. The uninstaller asks whether to remove your settings and themes too. Playlists and songs that you saved stay wherever you saved them.
+On Windows, the uninstaller removes the program and its update folder, and asks whether to remove your settings and themes too. So does the install script on any system, when it's run with its uninstall option.
+
+Removing the .deb package, the .rpm package, or the Mac app removes only the program. To remove the rest, run the player with `--remove-files settings` before you remove it. That takes your settings, your themes, and the update folder. With `--remove-files updates`, it takes only the update folder.
+
+This needs version 1.0.0-beta.3 or later. Playlists and songs that you saved stay wherever you saved them.
 
 ## Changes
 

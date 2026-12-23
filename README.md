@@ -17,6 +17,7 @@ This is the music from [SlödWorld II](https://github.com/jim-collier/slodworld2
 - [Installation](#installation)
 	- [Packages and installers](#packages-and-installers)
 	- [Install scripts](#install-scripts)
+- [Uninstalling](#uninstalling)
 - [Privacy policy](#privacy-policy)
 - [Code audit for privacy and security](#code-audit-for-privacy-and-security)
 - [Copyright and license](#copyright-and-license)
@@ -31,7 +32,7 @@ Each song draws on most of the music theory of its tradition and era. A Western 
 
 Every violin, viola, cello, and bass in the orchestra is physically modeled in high fidelity. The string, the bow, and the wooden body are worked out from their physics as the song plays, rather than played back from recordings. Each player's instrument is built a little differently from the rest, and each player has their own vibrato and bowing, like the players in a real section. The soft synth pads are made the way an analog synth makes them, from slowly drifting saw waves through a gentle filter.
 
-Most music today is in 12-TET, the piano's tuning, where every semitone is the same size. Songs here can also be in 10 historical tuning systems from before 12-TET took over. They include the pure fifths of medieval music, the quarter-comma meantone of the Renaissance, the well temperaments of the Baroque, and a scale from Aristoxenus in ancient Greece. Other songs are in 4 post-12-TET microtonal tunings, which split the octave into 22, 41, 53, or 72 equal steps to get closer to pure intervals. Even in 12-TET, each chord is eased toward pure ratios where that sounds sweeter. The song info shows the tuning of the song that's playing.
+Most music today is in 12-TET, the piano's tuning, where every semitone is the same size. Songs here can also be in 10 historical tuning systems from before 12-TET took over. They include the pure fifths of medieval music, the quarter-comma meantone of the Renaissance, the well temperaments of the Baroque, and a scale from Aristoxenus in ancient Greece. Other songs are in 5 post-12-TET microtonal tunings. In 4 of them, the octave is split into 22, 41, 53, or 72 equal steps to get closer to pure intervals. The fifth is 13-limit just intonation, which Modern Microtonal songs are in. Their chords are tuned to whole-number ratios such as 4:5:6:7, and many of the intervals aren't on a piano. Even in 12-TET, each chord is eased toward pure ratios where that sounds sweeter. The song info shows the tuning of the song that's playing.
 
 The program is available for Linux, Windows, macOS - and iOS and Android apps are coming soon. The player:
 
@@ -78,6 +79,28 @@ Install locations:
 | Linux   | `~/.local/bin/`                                    | `~/.local/share/applications/`          | `/usr/local/bin/`                         | `/usr/local/share/applications/`
 | macOS   | `~/.local/bin/`                                    | None                                    | `/usr/local/bin/`                         | None
 | Windows | `%LOCALAPPDATA%\Programs\SlodWorld2 Music Player\` | Start Menu, and the install dir on PATH | `%ProgramFiles%\SlodWorld2 Music Player\` | Start Menu, for all users
+
+## Uninstalling
+
+An uninstall removes the player, any update it downloaded, and `update.log`. It asks before it removes your settings and your own themes, and keeps them unless you say yes. They're in the game's settings folder, and the game's own files there always stay. Quit the player first.
+
+- On Windows, a player from the setup program is in Windows' Settings, under Apps. Its uninstaller has a check box for the settings and themes.
+
+- For a player from the install script, run the script again with `--uninstall`, or `-Uninstall` in PowerShell. Add `--target system`, or `-Target system`, if it was installed for everyone.
+
+	~~~bash
+	bash <(curl -fsSL https://raw.githubusercontent.com/jim-collier/slodworld2-music-player/main/install.bash) --uninstall
+	~~~
+
+	~~~powershell
+	& ([scriptblock]::Create((irm 'https://raw.githubusercontent.com/jim-collier/slodworld2-music-player/main/install.ps1'))) -Uninstall
+	~~~
+
+- Removing the .deb, the .rpm, or the Mac app leaves the update folder, the settings, and the themes behind. To remove them too, run the player with `--remove-files settings` in a terminal before removing it, or with `--remove-files updates` to keep the settings and themes. For the Mac app, the program is inside it:
+
+	~~~bash
+	"/Applications/SlodWorld2 Music Player.app/Contents/MacOS/slodworld2-music-player" --remove-files settings
+	~~~
 
 ## Privacy policy
 
