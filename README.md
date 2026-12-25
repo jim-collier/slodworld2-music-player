@@ -48,9 +48,15 @@ The source code isn't public. The prerelease executables are freely downloadable
 
 ### Packages and installers
 
-Each [release](https://github.com/jim-collier/slodworld2-music-player/releases) has a .deb and an .rpm package for Linux, a setup .exe for Windows, and a .dmg and a .zip for macOS. The Linux and Windows files come in x86_64 and ARM64 versions, and the Mac files run on both Intel and Apple silicon. The bare program is there too, if you'd rather not install anything. The checksums for all of the files are in `SHA256SUMS`.
+Each [release](https://github.com/jim-collier/slodworld2-music-player/releases) has a .deb and an .rpm package for Linux, a setup .exe for Windows, and a .pkg, a .dmg, and a .zip for macOS. The Linux and Windows files come in x86_64 and ARM64 versions, and the Mac files run on both Intel and Apple silicon. The bare program is there too, if you'd rather not install anything. The checksums for all of the files are in `SHA256SUMS`.
 
-The player can check for new versions and install them. It's off by default, and you can turn it on in the Updates tab in the settings. A copy from the install script or the Mac app then installs a new version when a song ends, or asks first if you turn off "Install without asking". A .deb, .rpm, or setup .exe install always asks first, and your system may also want an admin's OK.
+The Windows setup and the Mac .pkg install the player for your own user account, so they don't need an admin. To install it for everyone on the computer:
+
+- On Windows, pick "Everyone on this computer" in the setup, or run the setup with `/AllUsers`.
+
+- On a Mac, use the .dmg instead, and drag the app to the shared Applications folder.
+
+The player can check for new versions and install them. It's off by default, and you can turn it on in the Updates tab in the settings. An install for your own user account, or the Mac app, then installs a new version when a song ends, or asks first if you turn off "Install without asking". A .deb, an .rpm, a Windows install for everyone, and a script install with `--target system` always ask first, and your system may also want an admin's OK.
 
 ### Install scripts
 
@@ -68,7 +74,7 @@ Windows, in PowerShell:
 & ([scriptblock]::Create((irm 'https://raw.githubusercontent.com/jim-collier/slodworld2-music-player/main/install.ps1')))
 ~~~
 
-On a Mac, the .dmg is the usual way to install. The script puts the bare program in `~/.local/bin/`, with no launcher.
+On a Mac, the .pkg or the .dmg is the usual way to install. The script puts the bare program in `~/.local/bin/`, with no launcher.
 
 Install locations:
 
@@ -94,7 +100,7 @@ An uninstall removes the player, any update it downloaded, and `update.log`. It 
 	& ([scriptblock]::Create((irm 'https://raw.githubusercontent.com/jim-collier/slodworld2-music-player/main/install.ps1'))) -Uninstall
 	~~~
 
-- Removing the .deb, the .rpm, or the Mac app leaves the update folder, the settings, and the themes behind. To remove them too, run the player with `--remove-files settings` in a terminal before removing it, or with `--remove-files updates` to keep the settings and themes. For the Mac app, the program is inside it:
+- Removing the .deb, the .rpm, or the Mac app leaves the update folder, the settings, and the themes behind. To remove them too, run the player with `--remove-files settings` in a terminal before removing it, or with `--remove-files updates` to keep the settings and themes. For the Mac app, the program is inside it. If the app came from the .pkg, it's in your own Applications folder, so put `$HOME` in front of the path:
 
 	~~~bash
 	"/Applications/SlodWorld2 Music Player.app/Contents/MacOS/slodworld2-music-player" --remove-files settings
