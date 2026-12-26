@@ -499,14 +499,31 @@ function fRemove {
 	}
 }
 
-##	The files in $Dir whose whole names match, and the names of the rest when $Say is set.
+##	What's in a folder, or $null and a line in $undone when it can't be read. A folder that lists but can't be entered fails at its first entry.
+function fEntries {
+	param([string]$Dir)
+	try {
+		$found = @([System.IO.Directory]::GetFileSystemEntries($Dir) | Sort-Object)
+		if ($found.Count) { $null = [System.IO.File]::GetAttributes($found[0]) }
+		return ,$found
+	} catch {
+		Write-Host "Error: couldn't read ${Dir}, so it's left as it is: $(fInnerMessage $_)" -ForegroundColor Red
+		[void]$undone.Add($Dir)
+		return $null
+	}
+}
+
+##	The files in $Dir whose whole names match, and the names of the rest when $Say is set. $false when it can't be read.
 function fRemoveMatching {
 	param([string]$Dir, [string]$Names, [bool]$Say)
-	foreach ($path in @([System.IO.Directory]::GetFileSystemEntries($Dir) | Sort-Object)) {
+	$found = fEntries $Dir
+	if ($null -eq $found) { return $false }
+	foreach ($path in $found) {
 		$ours = [System.IO.Path]::GetFileName($path) -cmatch "^($Names)\z"
 		if ($ours -and ((fIsLink $path) -or -not (fIsFolder $path))) { fRemove $path }
 		elseif ($Say) { Write-Host "Left $path, which isn't the player's" }
 	}
+	return $true
 }
 
 ##	The same, then the folder if that empties it. A link in the folder's place goes on its own, with nothing behind it touched.
@@ -515,16 +532,17 @@ function fRemoveNamed {
 	if (-not (fThere $Dir)) { return }
 	if (fIsLink $Dir) { fRemove $Dir; return }
 	if (-not (fIsFolder $Dir)) { Write-Host "Left $Dir, which isn't a folder"; return }
-	fRemoveMatching $Dir $Names $true
+	if (-not (fRemoveMatching $Dir $Names $true)) { return }
 	if (@([System.IO.Directory]::GetFileSystemEntries($Dir)).Count) { Write-Host "Left $Dir, which isn't empty" }
 	else { fRemove $Dir }
 }
 
-##	The settings folder has something of the player's in it.
+##	The settings folder has something of the player's in it, or can't be read to tell.
 function fHasSettings {
 	param([string]$Dir)
 	if (-not [System.IO.Directory]::Exists($Dir)) { return $false }
-	foreach ($path in [System.IO.Directory]::GetFileSystemEntries($Dir)) {
+	try { $found = [System.IO.Directory]::GetFileSystemEntries($Dir) } catch { return $true }
+	foreach ($path in $found) {
 		$name = [System.IO.Path]::GetFileName($path)
 		if ($name -cmatch "^($settingsFiles)\z" -or @($settingsFolders | Where-Object { $_[0] -eq $name }).Count) { return $true }
 	}
@@ -625,8 +643,10 @@ function fUninstall {
 	foreach ($path in $files) { fRemove $path }
 	if ($onPath) { fRemoveFromWindowsPath $at.destDir $at.pathScope }
 	if ($onWindows -and (fThere $at.destDir)) {
-		if ((fIsLink $at.destDir) -or @([System.IO.Directory]::GetFileSystemEntries($at.destDir)).Count) { Write-Host "Left $($at.destDir), which isn't empty" }
-		else { fRemove $at.destDir }
+		if (fIsLink $at.destDir) { $found = @($at.destDir) } else { $found = fEntries $at.destDir }
+		if ($null -ne $found) {
+			if ($found.Count) { Write-Host "Left $($at.destDir), which isn't empty" } else { fRemove $at.destDir }
+		}
 	}
 	if ($at.appDir -and $desktopMimeTypes -and (Get-Command update-desktop-database -ErrorAction SilentlyContinue)) {
 		& update-desktop-database -q $at.appDir 2>$null
@@ -634,7 +654,7 @@ function fUninstall {
 	fRemoveNamed $updateDir $updateFiles
 	if ($hasSettings -and $dropSettings) {
 		foreach ($folder in $settingsFolders) { fRemoveNamed (Join-Path $settingsDir $folder[0]) $folder[1] }
-		fRemoveMatching $settingsDir $settingsFiles $false
+		if (fThere $settingsDir) { $null = fRemoveMatching $settingsDir $settingsFiles $false }
 	} elseif ($hasSettings) { Write-Host "Kept the settings and themes in $settingsDir" }
 
 	Write-Host ''

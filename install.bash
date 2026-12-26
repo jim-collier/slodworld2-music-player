@@ -381,21 +381,25 @@ function fRemove() {
 	else echo "Error: couldn't remove ${1}" >&2; removeFailed=1; fi
 }
 
+##	Whether the folder can be listed and entered. It's tried rather than read from the mode, since macOS can refuse a folder the mode allows.
+function fReadable() { [ -x "$1" ] && ls -A "$1" >/dev/null 2>&1; }
+
 ##	fRemoveNamed <folder> <regex> - the files in it whose whole names match, then the folder if that empties it. A link in the folder's place goes on its own, with nothing behind it touched. Nothing here is recursive.
 function fRemoveNamed() {
 	local dir="$1" names="^($2)\$"
 	fThere "${dir}" || return 0
 	if [ -L "${dir}" ]; then fRemove "${dir}"; return 0; fi
 	if [ ! -d "${dir}" ]; then echo "Left ${dir}, which isn't a folder"; return 0; fi
-	fRemoveMatching "${dir}" "${names}" 1
+	fRemoveMatching "${dir}" "${names}" 1 || return 0
 	if rmdir -- "${dir}" 2>/dev/null; then echo "Removed ${dir}"
 	elif [ -n "$(ls -A "${dir}" 2>/dev/null)" ]; then echo "Left ${dir}, which isn't empty"
 	else echo "Error: couldn't remove ${dir}" >&2; removeFailed=1; fi
 }
 
-##	fRemoveMatching <folder> <regex> [1 to name what stays]
+##	fRemoveMatching <folder> <regex> [1 to name what stays] - fails if the folder can't be read.
 function fRemoveMatching() {
 	local dir="$1" names="$2" file
+	if [ -d "${dir}" ] && ! fReadable "${dir}"; then echo "Error: couldn't read ${dir}, so it's left as it is" >&2; removeFailed=1; return 1; fi
 	for file in "${dir}"/* "${dir}"/.[!.]* "${dir}"/..?*; do
 		fThere "${file}" || continue
 		if [[ "${file##*/}" =~ ${names} ]] && { [ -L "${file}" ] || [ ! -d "${file}" ]; }; then fRemove "${file}"
@@ -403,9 +407,10 @@ function fRemoveMatching() {
 	done
 }
 
-##	The settings folder has something of the player's in it.
+##	The settings folder has something of the player's in it, or can't be read to tell.
 function fHasSettings() {
 	local file folder names="^(${settingsFiles})\$"
+	if [ -d "${settingsDir}" ] && ! fReadable "${settingsDir}"; then return 0; fi
 	for file in "${settingsDir}"/*; do
 		if fThere "${file}" && [[ "${file##*/}" =~ ${names} ]]; then return 0; fi
 	done
@@ -493,7 +498,7 @@ function fUninstall() {
 	fRemoveNamed "${updateDir}" "${updateFiles}"
 	if [ "${hasSettings}" = "1" ] && [ "${removeSettings}" = "1" ]; then
 		for folder in "${settingsFolders[@]}"; do fRemoveNamed "${settingsDir}/${folder%%|*}" "${folder#*|}"; done
-		fRemoveMatching "${settingsDir}" "^(${settingsFiles})\$"
+		fRemoveMatching "${settingsDir}" "^(${settingsFiles})\$" || true
 	elif [ "${hasSettings}" = "1" ]; then
 		echo "Kept the settings and themes in ${settingsDir}"
 	fi
